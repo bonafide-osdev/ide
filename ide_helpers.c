@@ -47,7 +47,7 @@ void select_drive (struct ata_disk *disk) {
  *
  * Returns 1 if drive is busy
  */
-int drive_busy (struct ata_disk *disk) {
+u32 drive_busy (struct ata_disk *disk) {
 
 	int i;
 
@@ -74,7 +74,7 @@ int drive_busy (struct ata_disk *disk) {
  *
  * Returns 1 if data can be transferred
  */
-int data_ready (struct ata_disk *disk) {
+u32 data_ready (struct ata_disk *disk) {
 
 	int i;
 

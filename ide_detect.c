@@ -8,8 +8,259 @@
 
 
 
+/* Functions declarations */
+static void	check_hpa (struct ata_disk *disk, struct drive_id_t *drive_id);
+static int	hpa_support (struct drive_id_t *drive_id);
+static int	lba48_support (struct drive_id_t *drive_id);
+static int	lba_capacity_is_ok (struct drive_id_t *drive_id);
+
+
+
 
 int ext_no = 5;
+
+
+
+
+/*
+ * print_info()
+ *
+ */
+static void print_info (struct ata_disk *disk, struct drive_id_t *drive_id) {
+
+	int	i, j, old_i;
+	const char	*drive[] = {"slave ", "master"};
+	const char	*disktype[] = {"DISK drive", "FLOPPY drive", "TAPE drive", "CD/DVD-ROM drive", "UNKNOW drive" };
+
+	unsigned int type;
+
+
+	/* First, the device name */
+	for (i = 0 ; i < 40 ; i ++) {
+		j = drive_id->model[i + 1];
+		drive_id->model[i + 1] = drive_id->model[i];
+		drive_id->model[i] = j;
+		i++;
+	}
+
+	i = 0;
+	while (drive_id->model[i] != ' ') i++;
+
+	drive_id->model[i] = '\0';
+	i++;
+
+	while ((drive_id->model[i] == ' ') || (i == 40)) i++;
+
+	old_i = i;
+	while ((drive_id->model[i] != ' ') && (i < 40)) i++;
+
+	drive_id->model[i] = '\0';
+
+	/* OK, the drive model is ready to be written, that was not funny */
+
+	switch (disk->type) {
+		case 0x00: type = 1; break;
+		case 0x01: type = 2; break;
+		case 0x02: type = 0; break;
+		case 0x05: type = 3; break;
+		case 0x82: type = 0; break;
+		default:   type = 4; break;
+	}
+
+	dprintf("ata%i-%s: %s %s, %s using ???", (int)disk->controller
+								, drive[(disk->drive == 0xa0) ? 1 : 0]
+								, &drive_id->model[0]
+								, &drive_id->model[old_i]
+								, disktype[type]);
+
+	// (lib's printf has no 64 bit numbers)
+	if (type == 0)
+		printf("%u MB, ", (unsigned)(disk->capacity / 2048));
+
+/*		dprintf("ata%s-%s: %s %s%s%lliMb%s, CHS=%i/%i/%i %s\n", (disk->controller==0) ? "0" : "1",
+																				drive[(disk->drive == 0xA0) ? 1 : 0],
+																				drive_id->model,
+																				&drive_id->model[old_i],
+																				disktype[type],
+																				disk->capacity / 2048,
+																				cache,
+																				disk->cyls,
+																				disk->heads,
+																				disk->sectors,
+																				(drive_id->dword_io != 0) ? "(32bits)" : "");
+*/
+
+	dprintf("\n");
+
+}
+
+
+
+
+
+
+
+
+
+
+/*
+ * lba_capacity_is_ok
+ *
+ * Performs a sanity check on the claimed "lba_capacity" value for a drive.
+ *
+ * Returns 1 if lba_capacity looks sensible, 0 otherwise
+ *
+ * NOTE: Code adpated from Linux 2.4.22 (drivers/ide/ide-disk.c)
+ */
+static int lba_capacity_is_ok (struct drive_id_t *drive_id) {
+
+	u32 lba_sects, chs_sects, head, tail;
+
+
+   /*
+    * The ATA spec tells large drives to return
+    * C/H/S = 16383/16/63 independent of their size.
+    * Some drives can be jumpered to use 15 heads instead of 16.
+    * Some drives can be jumpered to use 4092 cyls instead of 16383.
+    */
+
+	if (((drive_id->cyls == 16383) || ((drive_id->cyls == 4092) &
+		(drive_id->cur_cyls == 16383))) && (drive_id->sectors == 63) &&
+		((drive_id->heads == 15) || (drive_id->heads == 16)) &&
+		(drive_id->lba_capacity >= 16383 * 63 * drive_id->heads)) return 1;
+
+	lba_sects = drive_id->lba_capacity;
+	chs_sects = drive_id->cyls * drive_id->heads * drive_id->sectors;
+
+	/* Perform a rough sanity check on lba_sects:  within 10% is OK */
+	if ((lba_sects - chs_sects) < chs_sects / 10) return 1;
+
+	/* Some drives have the word order reversed */
+	head = ((lba_sects >> 16) & 0xffff);
+	tail = lba_sects & 0xffff;
+
+	lba_sects = (tail << 16) | head;
+	if ((lba_sects - chs_sects) < (chs_sects / 10)) {
+		drive_id->lba_capacity = lba_sects;
+		return 1;	/* lba_capacity is (now) good */
+	}
+
+	return 0;
+
+}
+
+
+
+
+
+
+
+
+
+
+/*
+ * check_hpa()
+ */
+static void check_hpa (struct ata_disk *disk, struct drive_id_t *drive_id) {
+
+	unsigned long long	max_capacity;
+
+
+	if (lba48_support(drive_id))
+		max_capacity = read_native_max_address_ext();
+	else
+		max_capacity = read_native_max_address();
+
+	if (max_capacity <= disk->capacity)
+		return;
+
+	/* Host protected area !!! */
+
+	
+
+}
+
+
+
+
+
+
+/*
+ * hpa_support()
+ */
+static int hpa_support (struct drive_id_t *drive_id) {
+
+	if ((drive_id->command_set_1 & 0x400) && (drive_id->cfs_enable_1 & 0x400))
+		return 1;
+	else
+		return 0;
+
+}
+
+
+
+
+
+
+/*
+ * lba48_support()
+ */
+static int lba48_support (struct drive_id_t *drive_id) {
+
+	if ((drive_id->command_set_2 & 0x400) && (drive_id->cfs_enable_2 & 0x400))
+		return 1;
+	else
+		return 0;
+
+}
+
+
+
+
+
+
+/*
+ * ide_hd_init_size()
+ *
+ * Iniatialize disk->capacity with info from drive_id
+ */
+static void ide_hd_init_size (struct ata_disk *disk, struct drive_id_t *drive_id) {
+
+	int hpa;
+
+
+	hpa = hpa_support(drive_id);
+
+	if (lba48_support(drive_id)) {
+		disk->capacity = drive_id->lba_capacity_2;
+		if (hpa)
+			check_hpa(disk, drive_id);
+	}
+	else if ((drive_id->capability & 2) && lba_capacity_is_ok(drive_id)) {
+		disk->capacity = drive_id->lba_capacity;
+	}
+	else {
+		/* No LBA: capacity stays 0, and sectors are addressed by CHS */
+		if (drive_id->cur_cyls == 0) {
+			disk->cyls = drive_id->cyls;
+			disk->heads = drive_id->heads;
+			disk->sectors = drive_id->sectors;
+		}
+		else {
+			disk->cyls = drive_id->cur_cyls;
+			disk->heads = drive_id->cur_heads;
+			disk->sectors = drive_id->cur_sectors;
+		}
+	}
+
+}
+
+
+
+
+
+
+
 
 
 
@@ -90,6 +341,10 @@ static void extended_part (struct ata_disk *disk, int begin) {
 
 	free(tmp);
 }
+
+
+
+
 
 
 
@@ -178,105 +433,18 @@ static void partition_check (struct ata_disk *disk) {
 
 
 
-/*
- * lba_capacity_is_ok
- *
- * Performs a sanity check on the claimed "lba_capacity" value for a drive.
- *
- * Returns 1 if lba_capacity looks sensible, 0 otherwise
- *
- * NOTE: Code adpated from Linux 2.4.22 (drivers/ide/ide-disk.c)
- */
-static int lba_capacity_is_ok (struct drive_id_t *drive_id) {
-
-	u32 lba_sects, chs_sects, head, tail;
-
-
-	if (((drive_id->command_set_2 & 0x400) == 0x400) &
-		 ((drive_id->cfs_enable_2 & 0x400) == 0x400)) {
-		 	dprintf("48-bit Drive (not supported)");
-			return 0;
-	}
-
-   /*
-    * The ATA spec tells large drives to return
-    * C/H/S = 16383/16/63 independent of their size.
-    * Some drives can be jumpered to use 15 heads instead of 16.
-    * Some drives can be jumpered to use 4092 cyls instead of 16383.
-    */
-
-	if (((drive_id->cyls == 16383) || ((drive_id->cyls == 4092) &
-		(drive_id->cur_cyls == 16383))) && (drive_id->sectors == 63) &&
-		((drive_id->heads == 15) || (drive_id->heads == 16)) &&
-		(drive_id->lba_capacity >= 16383 * 63 * drive_id->heads)) return 1;
-
-	lba_sects = drive_id->lba_capacity;
-	chs_sects = drive_id->cyls * drive_id->heads * drive_id->sectors;
-
-	/* Perform a rough sanity check on lba_sects:  within 10% is OK */
-	if ((lba_sects - chs_sects) < chs_sects / 10) return 1;
-
-	/* Some drives have the word order reversed */
-	head = ((lba_sects >> 16) & 0xffff);
-	tail = lba_sects & 0xffff;
-
-	lba_sects = (tail << 16) | head;
-	if ((lba_sects - chs_sects) < (chs_sects / 10)) {
-		drive_id->lba_capacity = lba_sects;
-		return 1;	/* lba_capacity is (now) good */
-	}
-
-	return 0;
-
-}
-
-
 
 
 
 
 /*
- * print_ide_info
+ * ide_init
  *
- * Print some informations about the device.
  * The 'command' parameter is here to know if it is an ATA or an ATAPI device so
  * that we can register infos in the right place.
  *
- * ucosty: fixed string fighting issues
- *         info printed in one go
  */
-static void print_ide_info (int command, struct ata_disk *disk, struct drive_id_t *drive_id) {
-
-	int  i, old_i, size;
-	char j;
-	const char *drive[] = {"slave ", "master"};
-	const char *disktype[] = {", DISK drive, ", ", FLOPPY drive ", ", TAPE drive ", ", CD/DVD-ROM drive, ", ", UNKNOW drive (type=%i) " };
-	char cache[20];
-
-
-	/* First, the device name */
-	for (i = 0 ; i < 40 ; i ++) {
-		j = drive_id->model[i + 1];
-		drive_id->model[i + 1] = drive_id->model[i];
-		drive_id->model[i] = j;
-		i++;
-	}
-
-	i = 0;
-	while (drive_id->model[i] != ' ') i++;
-
-	drive_id->model[i] = '\0';
-	i++;
-
-	while ((drive_id->model[i] == ' ') || (i == 40)) i++;
-
-	old_i = 0;
-	old_i = i;
-	while ((drive_id->model[i] != ' ') && (i < 40)) i++;
-
-	drive_id->model[i] = '\0';
-
-	/* OK, the drive model is ready to be written, that was not funnny */
+static void ide_init (int command, struct ata_disk *disk, struct drive_id_t *drive_id) {
 
 	if (command == ATA_IDENTIFY) {
 	/* If it is an ATA device, we suppose it's a hard drive and we give it
@@ -285,85 +453,11 @@ static void print_ide_info (int command, struct ata_disk *disk, struct drive_id_
 		disk->type = 0x02;
 
 		/* Hard drive size */
+		ide_hd_init_size(disk, drive_id);
 
-		if (((drive_id->capability & 2) == 2) & lba_capacity_is_ok(drive_id)) {
-			/* Device supports LBA */
-			disk->type = disk->type | 0x80;
-			disk->capacity = drive_id->lba_capacity;
+		print_info(disk, drive_id);
 
-			unsigned int type;
-			switch(disk->type) {
-				case 0: 	type = 1; break;
-				case 1: 	type = 2; break;
-				case 2: 	type = 0; break;
-				case 5: 	type = 3; break;
-				default:	type = 4; break;
-			}
-
-			//ucosty: this mess means the strings wont mix on print ;)
-	
-			((drive_id->buf_size / 2) > 0) ? sprintf(cache, " w/%ik cache", (drive_id->buf_size / 2)) : sprintf(cache, ""); //cache is optional
-	
-			dprintf("ata%s-%s: %s %s%s%iMb%s, CHS=%i/%i/%i %s\n", (disk->controller==0) ? "0" : "1",
-																			  	  drive[(disk->drive == 0xA0) ? 1 : 0],
-																			  	  drive_id->model,
-																			  	  &drive_id->model[old_i],
-																			  	  disktype[type],
-																			  	  (int)drive_id->lba_capacity / 2048,
-																			  	  cache,
-																			  	  disk->cyls,
-																			  	  disk->heads,
-																			  	  disk->sectors,
-																			  	  (drive_id->dword_io != 0) ? "(32bits)" : "");
-
-		}
-		else {
-			/* Device doesn't support LBA */
-			if (drive_id->cur_cyls == 0) {
-				size = (drive_id->cyls *
-						  drive_id->heads *
-						  drive_id->sectors) / 2048;
-				disk->cyls = drive_id->cyls;
-				disk->heads = drive_id->heads;
-				disk->sectors = drive_id->sectors;
-			}
-			else {
-				size = (drive_id->cur_cyls *
-						  drive_id->cur_heads *
-						  drive_id->cur_sectors) / 2048;
-				disk->cyls = drive_id->cur_cyls;
-				disk->heads = drive_id->cur_heads;
-				disk->sectors = drive_id->cur_sectors;
-			}
-
-			unsigned int type;
-			switch(disk->type) {
-				case 0: 	type = 1; break;
-				case 1: 	type = 2; break;
-				case 2: 	type = 0; break;
-				case 5: 	type = 3; break;
-				default:	type = 4; break;
-			}
-
-			//ucosty: this mess means the strings wont mix on print ;)
-	
-			((drive_id->buf_size / 2) > 0) ? sprintf(cache, " w/%ik cache", (drive_id->buf_size / 2)) : sprintf(cache, ""); //cache is optional
-	
-			dprintf("ata%s-%s: %s %s%s%iMb%s, CHS=%i/%i/%i %s\n", (disk->controller==0) ? "0" : "1",
-																			  	  drive[(disk->drive == 0xA0) ? 1 : 0],
-																			  	  drive_id->model,
-																			  	  &drive_id->model[old_i],
-																			  	  disktype[type],
-																			  	  size,
-																			  	  cache,
-																			  	  disk->cyls,
-																			  	  disk->heads,
-																			  	  disk->sectors,
-																			  	  (drive_id->dword_io != 0) ? "(32bits)" : "");
-
-			partition_check(disk);
-
-		}
+		partition_check(disk);
 
 	}
 	else {
@@ -374,30 +468,14 @@ static void print_ide_info (int command, struct ata_disk *disk, struct drive_id_
 
 		disk->type = (drive_id->config >> 8) & 0x1f;
 
-		unsigned int type;
-		switch(disk->type) {
-			case 0: 	type = 1; break;
-			case 1: 	type = 2; break;
-			case 2: 	type = 0; break;
-			case 5: 	type = 3; break;
-			default: type = 4; break;
-		}
-
-		//ucosty: this mess means the strings wont mix on print ;)
-	
-		((drive_id->buf_size / 2) > 0) ? sprintf(cache, "w/%ik cache, ", (drive_id->buf_size / 2)) : sprintf(cache, ""); //cache is optional
-	
-		dprintf("ata%s-%s: %s %s%s%s%s\n", (disk->controller==0) ? "0" : "1",
-												 	   drive[(disk->drive == 0xA0) ? 1 : 0],
-														drive_id->model,
-														&drive_id->model[old_i],
-														disktype[type],
-														cache,
-														(drive_id->dword_io != 0) ? "(32bits)" : "");
-
+		print_info(disk, drive_id);
 	}
 	
 }
+
+
+
+
 
 
 
@@ -435,7 +513,7 @@ static void detect_drive (struct ata_disk *disk) {
 					*tmp = inportw(ata_controller[disk->controller].io_base);
 					tmp ++;
 				}
-				print_ide_info(ATA_IDENTIFY, disk, drive_id);
+				ide_init(ATA_IDENTIFY, disk, drive_id);
 			}
 			else {
 				/* ATA_IDENTIFY didn't work. Try ATAPI_IDENTIFY */
@@ -447,7 +525,7 @@ static void detect_drive (struct ata_disk *disk) {
 							*tmp = inportw(ata_controller[disk->controller].io_base);
 							tmp ++;
 						}
-						print_ide_info(ATAPI_IDENTIFY, disk, drive_id);
+						ide_init(ATAPI_IDENTIFY, disk, drive_id);
 					}
 				}
 			}
@@ -457,6 +535,10 @@ static void detect_drive (struct ata_disk *disk) {
 	free(drive_id);
 
 }
+
+
+
+
 
 
 
@@ -509,6 +591,10 @@ inportb(0x1f3));*/
 
 
 
+
+
+
+
 void ide_detect (void) {
 
 /*	int i;*/
@@ -528,25 +614,25 @@ void ide_detect (void) {
 	/* Primary controller master init */
 	ata_controller[0].master.type				= 0xff;
 	ata_controller[0].master.controller		= 00;
-	ata_controller[0].master.drive 			= 0xa0;
+	ata_controller[0].master.drive			= 0xa0;
 	ata_controller[0].master.capabilities	= 0;
 
 	/* Primary controller slave init */
 	ata_controller[0].slave.type				= 0xff;
 	ata_controller[0].slave.controller		= 00;
-	ata_controller[0].slave.drive 			= 0xb0;
+	ata_controller[0].slave.drive				= 0xb0;
 	ata_controller[0].slave.capabilities	= 0;
 
 	/* Secondary controller master init */
 	ata_controller[1].master.type				= 0xff;
 	ata_controller[1].master.controller		= 01;
-	ata_controller[1].master.drive 			= 0xa0;
+	ata_controller[1].master.drive			= 0xa0;
 	ata_controller[1].master.capabilities 	= 0;
 
 	/* Secondary controller slave init */
 	ata_controller[1].slave.type				= 0xff;
 	ata_controller[1].slave.controller		= 01;
-	ata_controller[1].slave.drive 			= 0xb0;
+	ata_controller[1].slave.drive				= 0xb0;
 	ata_controller[1].slave.capabilities	= 0;
 
 /*	for (i = 0 ; i < MAX_IDE_CONTROLLERS ; i++) {
