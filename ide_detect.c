@@ -15,6 +15,8 @@
 #include "os.h"
 #include "ide.h"
 #include "diag.h"
+#include "uvfs.h"
+#include "block.h"
 #include "malloc.h"
 #include "string.h"
 
@@ -332,7 +334,7 @@ static void extended_part (struct ata_disk *disk, u32 begin, u32 part) {
 
 
 	#ifdef DEBUG_IDE_PART
-		printf_bochs("Entering extended_part() with begin=%u\n", (unsigned)begin);
+		printf_bochs("Entering extended_part() with begin=%u, part=%u\n", (unsigned)begin, (unsigned)part);
 	#endif
 
 	tmp = malloc(512);
@@ -382,12 +384,6 @@ static void extended_part (struct ata_disk *disk, u32 begin, u32 part) {
 		 dprintf("!");
 
 	for (i = 0 ; i < 4 ; i++) {
-		#ifdef DEBUG_IDE_PART
-			printf_bochs("part%u: type=0x%x, dist_sec=%u, size=%u\n", (unsigned)i,
-							partition_table->entry[i].type,
-							(unsigned)partition_table->entry[i].dist_sec,
-							(unsigned)partition_table->entry[i].size);
-		#endif
 		switch (partition_table->entry[i].type) {
 			case 0x05: extended_part(disk, partition_table->entry[i].dist_sec + part, part); break;
 			case 0x0f: extended_part(disk, partition_table->entry[i].dist_sec + part, part); break;
@@ -397,6 +393,12 @@ static void extended_part (struct ata_disk *disk, u32 begin, u32 part) {
 					disk->partition[ext_no].begin = partition_table->entry[i].dist_sec + begin;
 					disk->partition[ext_no].size  = partition_table->entry[i].size;
 					dprintf("part%i ", ext_no);
+					#ifdef DEBUG_IDE_PART
+						printf_bochs("part%u: type=0x%x, dist_sec=%u, size=%u\n", (unsigned)i,
+										partition_table->entry[i].type,
+										(unsigned)partition_table->entry[i].dist_sec,
+										(unsigned)partition_table->entry[i].size);
+					#endif
 					ext_no++;
 				}
 		}
@@ -461,9 +463,6 @@ static void partition_check (struct ata_disk *disk) {
 	if (partition_table->magic_word == 0xaa55) {
 		for (i = 0 ; i < 4 ; i++) {
 			if (partition_table->entry[i].type != 0) {
-				disk->partition[i].type  = partition_table->entry[i].type;
-				disk->partition[i].begin = partition_table->entry[i].dist_sec;
-				disk->partition[i].size  = partition_table->entry[i].size;
 				#ifdef DEBUG_IDE_PART
 					printf_bochs("part%u: type=0x%x, dist_sec=%u, size=%u\n", (unsigned)i,
 									partition_table->entry[i].type,
@@ -471,17 +470,28 @@ static void partition_check (struct ata_disk *disk) {
 									(unsigned)partition_table->entry[i].size);
 				#endif
 				dprintf("part%i ", i);
-			}
 
-			switch (partition_table->entry[i].type) {
-				case 0x05:  dprintf("< ");
-								extended_part(disk, partition_table->entry[i].dist_sec, partition_table->entry[i].dist_sec);
-								dprintf("> ");
-								break;
-				case 0x0f:  dprintf("< ");
-								extended_part(disk, partition_table->entry[i].dist_sec, partition_table->entry[i].dist_sec);
-								dprintf("> ");
-								break;
+				switch (partition_table->entry[i].type) {
+					case 0x05:  dprintf("< ");
+									extended_part(disk, partition_table->entry[i].dist_sec, partition_table->entry[i].dist_sec);
+									dprintf("> ");
+									break;
+					case 0x0f:  dprintf("< ");
+									extended_part(disk, partition_table->entry[i].dist_sec, partition_table->entry[i].dist_sec);
+									dprintf("> ");
+									break;
+					default:
+									disk->partition[i].type  = partition_table->entry[i].type;
+									disk->partition[i].begin = partition_table->entry[i].dist_sec;
+									disk->partition[i].size  = partition_table->entry[i].size;
+									#ifdef DEBUG_IDE_PART
+									printf_bochs("part%u: type=0x%x, dist_sec=%u, size=%u\n", (unsigned)i,
+													partition_table->entry[i].type,
+													(unsigned)partition_table->entry[i].dist_sec,
+													(unsigned)partition_table->entry[i].size);
+									#endif
+									break;
+				}
 			}
 
 		}
@@ -529,6 +539,8 @@ static void ide_init (int command, struct ata_disk *disk, struct drive_id_t *dri
 		print_info(disk, drive_id);
 
 		partition_check(disk);
+
+		ext_no = 4;
 
 	}
 	else {
@@ -729,10 +741,22 @@ void ide_detect (void) {
 			printf("\n");
 	}*/
 
+	#ifdef DISK_ATA_DEBUG
+		printf_bochs("ATA-DEBUG: Searching for drives on ata0-0\n");
+	#endif
 	detect_drive(&ata_controller[0].master);
+	#ifdef DISK_ATA_DEBUG
+		printf_bochs("ATA-DEBUG: Searching for drives on ata0-1\n");
+	#endif
 	detect_drive(&ata_controller[0].slave);
 
+	#ifdef DISK_ATA_DEBUG
+		printf_bochs("ATA-DEBUG: Searching for drives on ata1-0\n");
+	#endif
 	detect_drive(&ata_controller[1].master);
+	#ifdef DISK_ATA_DEBUG
+		printf_bochs("ATA-DEBUG: Searching for drives on ata1-1\n");
+	#endif
 	detect_drive(&ata_controller[1].slave);
 
 }

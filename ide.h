@@ -7,8 +7,22 @@
  */
 
 
+
+/* (qemu needs the longer wait: with 1000 polls the sector reads fail) */
+/* #define USE_BOCHS			1 */
+
+
+
 #define DISK_ATA_DEBUG	1
-#define DEBUG_IDE_PART	1
+/* #define DEBUG_IDE_PART	1 */
+
+
+
+#ifdef USE_BOCHS
+	#define WAIT_TIMEOUT	1000
+#else
+	#define WAIT_TIMEOUT	70000
+#endif
 
 
 
@@ -341,6 +355,10 @@ typedef void interrupt_handler_t(struct ata_controller_t *controller);
 
 /* Global variables */
 extern struct ata_controller_t ata_controller[MAX_IDE_CONTROLLERS];
+
+/* The driver's main thread, and the VFS it registers partitions with */
+extern thread_num ata_main_thread;
+extern thread_num vfs;
 
 
 

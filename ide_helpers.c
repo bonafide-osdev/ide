@@ -63,10 +63,9 @@ u32 drive_busy (struct ata_disk *disk) {
 
 	select_drive(disk);
 
-	for (i = 1 ; i <= 70000 ; i++) {
+	for (i = 1 ; i <= WAIT_TIMEOUT ; i++) {
 		if (!(inportb(ata_controller[disk->controller].io_base + STATUS_REG) & BUSY_STAT))
 			return 0;
-/*		yield();*/
 	}
 
 	return 1;
@@ -89,7 +88,7 @@ u32 data_ready (struct ata_disk *disk) {
 
 	select_drive(disk);
 
-	for (i = 1 ; i <= 70000 ; i++) {
+	for (i = 1 ; i <= WAIT_TIMEOUT ; i++) {
 		if ((inportb(ata_controller[disk->controller].io_base + STATUS_REG) & (DRQ_STAT |BUSY_STAT)) == DRQ_STAT)
 			return 1;
 	}

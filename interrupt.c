@@ -13,6 +13,8 @@
 #include "os.h"
 #include "ide.h"
 #include "diag.h"
+#include "uvfs.h"
+#include "block.h"
 #include "locks.h"
 #include "types.h"
 #include "malloc.h"
@@ -38,7 +40,7 @@ static void unexpected_interrupt (struct ata_controller_t *controller) {
 
 void ide_interrupt_handler (struct ata_controller_t *controller) {
 
-	u16	irq;
+	u16						irq;
 	interrupt_handler_t	*handler;
 
 
