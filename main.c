@@ -49,7 +49,7 @@ void entry(void) {
 	buffer = malloc(ATA_COMMANDS_BUFFER);
 	if (buffer == NULL) {
 		dprintf("DISK-ATA: not enough memory\n");
-		while(1) i_give_up();
+		while(1) yield();
 	}
 
 	while (1) {
