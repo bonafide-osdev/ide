@@ -8,6 +8,7 @@
 
 
 #define DISK_ATA_DEBUG	1
+#define DEBUG_IDE_PART	1
 
 
 

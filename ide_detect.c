@@ -30,7 +30,7 @@ static int	lba_capacity_is_ok (struct drive_id_t *drive_id);
 
 
 
-int ext_no = 5;
+int ext_no = 4;
 
 
 
@@ -110,7 +110,7 @@ static void print_info (struct ata_disk *disk, struct drive_id_t *drive_id) {
 	dprintf("\n");
 
 	#ifdef DISK_ATA_DEBUG
-		dprintf("ATA-DEBUG: max_mulsect=%i\n", drive_id->max_mulsect);
+		dprintf("ATA-DEBUG: max_mulsect=%i (capacity=%u)\n", drive_id->max_mulsect, (unsigned)disk->capacity);
 	#endif
 
 }
@@ -319,7 +319,9 @@ static void ide_hd_init_size (struct ata_disk *disk, struct drive_id_t *drive_id
  * Register some informations about extended partitions
  *
  */
-static void extended_part (struct ata_disk *disk, int begin) {
+/* begin: this table's sector; part: where the extended partition starts
+   (the next table is relative to that, a partition to its own table) */
+static void extended_part (struct ata_disk *disk, u32 begin, u32 part) {
 
 	u32				i;
 	u16				*tmp;
@@ -328,6 +330,10 @@ static void extended_part (struct ata_disk *disk, int begin) {
 	struct chs_t	chs;
 	struct partition_table_t *partition_table;
 
+
+	#ifdef DEBUG_IDE_PART
+		printf_bochs("Entering extended_part() with begin=%u\n", (unsigned)begin);
+	#endif
 
 	tmp = malloc(512);
 	if (tmp == NULL) {
@@ -362,7 +368,10 @@ static void extended_part (struct ata_disk *disk, int begin) {
 		}
 	}
 	else {
-		dprintf("\nextended_part: cannot read sector\n");
+		dprintf("\nextended_part: cannot read sector %u (0x%x, 0x%x)\n",
+					(unsigned)begin, inportb(base + STATUS_REG), inportb(base + ERR_REG));
+		free(tmp);
+		return;
 	}
 
 	tmp -= 256;
@@ -372,10 +381,16 @@ static void extended_part (struct ata_disk *disk, int begin) {
 	if (partition_table->magic_word != 0xaa55)
 		 dprintf("!");
 
-	for (i = 3 ; i < 4 ; i++) {
+	for (i = 0 ; i < 4 ; i++) {
+		#ifdef DEBUG_IDE_PART
+			printf_bochs("part%u: type=0x%x, dist_sec=%u, size=%u\n", (unsigned)i,
+							partition_table->entry[i].type,
+							(unsigned)partition_table->entry[i].dist_sec,
+							(unsigned)partition_table->entry[i].size);
+		#endif
 		switch (partition_table->entry[i].type) {
-			case 0x05: extended_part(disk, partition_table->entry[i].dist_sec + begin); break;
-			case 0x0f: extended_part(disk, partition_table->entry[i].dist_sec + begin); break;
+			case 0x05: extended_part(disk, partition_table->entry[i].dist_sec + part, part); break;
+			case 0x0f: extended_part(disk, partition_table->entry[i].dist_sec + part, part); break;
 			default:
 				if (partition_table->entry[i].type != 0 && ext_no < MAX_NB_PARTITIONS) {
 					disk->partition[ext_no].type  = partition_table->entry[i].type;
@@ -384,7 +399,6 @@ static void extended_part (struct ata_disk *disk, int begin) {
 					dprintf("part%i ", ext_no);
 					ext_no++;
 				}
-				
 		}
 	}
 
@@ -450,16 +464,22 @@ static void partition_check (struct ata_disk *disk) {
 				disk->partition[i].type  = partition_table->entry[i].type;
 				disk->partition[i].begin = partition_table->entry[i].dist_sec;
 				disk->partition[i].size  = partition_table->entry[i].size;
+				#ifdef DEBUG_IDE_PART
+					printf_bochs("part%u: type=0x%x, dist_sec=%u, size=%u\n", (unsigned)i,
+									partition_table->entry[i].type,
+									(unsigned)partition_table->entry[i].dist_sec,
+									(unsigned)partition_table->entry[i].size);
+				#endif
 				dprintf("part%i ", i);
 			}
 
 			switch (partition_table->entry[i].type) {
 				case 0x05:  dprintf("< ");
-								extended_part(disk, partition_table->entry[i].dist_sec);
+								extended_part(disk, partition_table->entry[i].dist_sec, partition_table->entry[i].dist_sec);
 								dprintf("> ");
 								break;
 				case 0x0f:  dprintf("< ");
-								extended_part(disk, partition_table->entry[i].dist_sec);
+								extended_part(disk, partition_table->entry[i].dist_sec, partition_table->entry[i].dist_sec);
 								dprintf("> ");
 								break;
 			}

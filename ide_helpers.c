@@ -92,7 +92,6 @@ u32 data_ready (struct ata_disk *disk) {
 	for (i = 1 ; i <= 70000 ; i++) {
 		if ((inportb(ata_controller[disk->controller].io_base + STATUS_REG) & (DRQ_STAT |BUSY_STAT)) == DRQ_STAT)
 			return 1;
-/*		yield();*/
 	}
 
 	return 0;
