@@ -4,6 +4,7 @@
 #define SLAVE	1
 
 
+#define MAX_NB_PARTITIONS		10
 #define MAX_IDE_CONTROLLERS	2
 
 
@@ -11,6 +12,18 @@
 /* Disk capabilities */
 #define DWORD_IO	1
 
+
+
+
+
+
+
+struct partition_t {
+	u8  type;
+	u8  reserved[3];
+	u32 begin;	/* Partition first logical sector */
+	u32 size;	/* Partition size (number of sectors) */
+};
 
 
 
@@ -36,7 +49,9 @@ struct ata_disk {
 
 	/* lba_sectors is initialized only if drive has type 0x82 */
 	u32	lba_sectors;	/* Total number of sectors */
+
 	u32 	capabilities;
+	struct partition_t	partition[MAX_NB_PARTITIONS];
 };
 
 
@@ -230,6 +245,29 @@ struct drive_id_t {
 
 
 
+struct partition_table_entry {	/* 16 bytes */
+	u8  boot; 				/* Indicates if partition is bootable */
+	u8  begin_head; 		/* Partition first head */
+	u16 begin_sec_cyl;	/* Partition first sector and cylinder */
+	u8  type;				/* Partition type */
+	u8  end_head;			/* Partition last head */
+	u16 end_sec_cyl;		/* Partition last sector and cylinder */
+	u32 dist_sec;			/* 1st sector distance */
+	u32 size;				/* Partition size (number of sectors) */
+};
+
+
+
+
+#pragma pack(push, 1)
+struct partition_table_t {
+	u8 nop[446];
+	struct partition_table_entry entry[4];
+	u16 magic_word;
+};
+#pragma pack(pop)
+
+
 
 
 /* IDE drives commands */
@@ -280,4 +318,5 @@ int	drive_busy (struct ata_disk *disk);
 u8 	drive_error (struct ata_disk *disk);
 void	ide_detect (void);
 int	probe_controller(struct ata_disk *disk);
+void  ide_wait (void);
 void	select_drive(struct ata_disk *disk);

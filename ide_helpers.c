@@ -10,7 +10,7 @@
  * ide_wait
  *
  */
-static void ide_wait (void) {
+void ide_wait (void) {
 	__asm__ volatile("nop\n\t"
 				"nop\n\t"
 				"nop\n\t"
