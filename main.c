@@ -32,10 +32,18 @@ void entry(void) {
 	thread_num	sender;
 
 
+	#ifdef DISK_ATA_DEBUG
+		printf_bochs("ATA-DEBUG: Starting...\n");
+	#endif
+
 	set_ipc_name("DISK-ATA");
 
 	/* Detects ATA/ATAPI drives and initializes ata_controller[] */
 	ide_detect();
+
+	#ifdef DISK_ATA_DEBUG
+		printf_bochs("ATA-DEBUG: Creating threads...\n");
+	#endif
 
 	/* Create threads to manage interrupts */
 	for (i = 0 ; i < MAX_IDE_CONTROLLERS ; i++) {
@@ -48,9 +56,13 @@ void entry(void) {
 	/* Now, we wait for some commands */
 	buffer = malloc(ATA_COMMANDS_BUFFER);
 	if (buffer == NULL) {
-		dprintf("DISK-ATA: not enough memory\n");
+		dprintf("ATA-DEBUG: not enough memory to allocate buffer\n");
 		while(1) yield();
 	}
+
+	#ifdef DISK_ATA_DEBUG
+		printf_bochs("ATA-DEBUG: Waiting for some commmands\n");
+	#endif
 
 	while (1) {
 		receive_ipc(&sender, &code, buffer, ATA_COMMANDS_BUFFER, NULL, 0);
