@@ -1,3 +1,12 @@
+/*
+ * drivers/ide/ide_helpers.c	Version 0.1		Mar 08, 2005
+ *
+ * Written by Gregory 'GaLi' Cavelier
+ *
+ */
+
+
+
 #include "io.h"
 #include "os.h"
 #include "ide.h"

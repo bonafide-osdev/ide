@@ -1,3 +1,12 @@
+/*
+ * drivers/ide/ide.h
+ *
+ * Written by Gregory 'GaLi' Cavelier
+ *
+ * NOTE: parts of this code are adapted from Linux
+ */
+
+
 #define DISK_ATA_DEBUG	1
 
 
@@ -72,10 +81,11 @@ struct ata_disk {
 
 /* Strore controller information */
 struct ata_controller_t {
-	u16	io_base;
-	u16	irq;				/* ATA controller IRQ */
-	struct ata_disk master;
-	struct ata_disk slave;
+	u16					io_base;			/* I/O base register */
+	u8						irq;				/* ATA controller IRQ */
+	u8						install_interrupt_handler;
+	struct ata_disk	master;
+	struct ata_disk	slave;
 };
 
 
@@ -337,6 +347,7 @@ u8		drive_error (struct ata_disk *disk);
 void	hd_log_to_chs (struct ata_disk *disk, int log, struct chs_t *chs);
 void	ide_detect (void);
 int	probe_controller(struct ata_disk *disk);
+void	ide_interrupt_handler (struct ata_controller_t *controller);
 void	ide_wait (void);
 void	select_drive(struct ata_disk *disk);
 

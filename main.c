@@ -1,9 +1,20 @@
+/*
+ * drivers/ide/main.c	Version 0.1		Mar 08, 2005
+ *
+ * Written by Gregory 'GaLi' Cavelier
+ *
+ */
+
+
+
 #include "io.h"
 #include "os.h"
 #include "ide.h"
 #include "diag.h"
 #include "locks.h"
 #include "malloc.h"
+#include "threads.h"
+
 
 
 /* Global variables */
@@ -16,15 +27,22 @@ struct ata_controller_t ata_controller[MAX_IDE_CONTROLLERS];
  */
 void entry(void) {
 
-	u32			code;
-	char		  *buffer;
-	thread_num  sender;
+	u32			code, i;
+	char			*buffer;
+	thread_num	sender;
 
 
 	set_ipc_name("DISK-ATA");
 
+	/* Detects ATA/ATAPI drives and initializes ata_controller[] */
 	ide_detect();
-	
+
+	/* Create threads to manage interrupts */
+	for (i = 0 ; i < MAX_IDE_CONTROLLERS ; i++) {
+		if (ata_controller[i].install_interrupt_handler)
+			create_thread(ide_interrupt_handler, 1024, "p", &ata_controller[i]);
+	}
+
 	/* Now, we wait for some commands */
 	buffer = malloc(ATA_COMMANDS_BUFFER);
 	if (buffer == NULL) {
@@ -32,7 +50,7 @@ void entry(void) {
 		while(1) i_give_up();
 	}
 
-	while(1){
+	while (1) {
 		receive_ipc(&sender, &code, buffer, ATA_COMMANDS_BUFFER, NULL, 0);
 		dprintf("DISK-ATA: we received a message !!!");
 	}

@@ -1,3 +1,16 @@
+/*
+ * drivers/ide/ide_detect.c	Version 0.1		Mar 08, 2005
+ *
+ * Written by Gregory 'GaLi' Cavelier
+ *
+ *
+ * IDE disks detection
+ *
+ *
+ * NOTE: parts of this code are adapted from Linux
+ */
+
+
 #include "io.h"
 #include "os.h"
 #include "ide.h"
@@ -30,7 +43,7 @@ static void print_info (struct ata_disk *disk, struct drive_id_t *drive_id) {
 
 	int	i, j, old_i;
 	const char	*drive[] = {"slave ", "master"};
-	const char	*disktype[] = {"DISK drive", "FLOPPY drive", "TAPE drive", "CD/DVD-ROM drive", "UNKNOW drive" };
+	const char	*disktype[] = {"ATA DISK drive", "FLOPPY drive", "TAPE drive", "ATAPI CD/DVD-ROM drive", "UNKNOW drive" };
 
 	unsigned int type;
 
@@ -67,40 +80,34 @@ static void print_info (struct ata_disk *disk, struct drive_id_t *drive_id) {
 		default:   type = 4; break;
 	}
 
-	dprintf("ata%i-%s: %s %s, %s ", (int)disk->controller
-								, drive[(disk->drive == 0xa0) ? 1 : 0]
-								, &drive_id->model[0]
-								, &drive_id->model[old_i]
-								, disktype[type]);
+	dprintf("ata%i-%s: %s %s, %s"	, (int)disk->controller
+											, drive[(disk->drive == 0xa0) ? 1 : 0]
+											, &drive_id->model[0]
+											, &drive_id->model[old_i]
+											, disktype[type]);
 
 	if (type == 0) {
 
 		// (lib's printf has no 64 bit numbers)
-		dprintf("%u MB, using ", (unsigned)(disk->capacity / 2048));
+		dprintf(" (%u MB)", (unsigned)(disk->capacity / 2048));
 
 		if (disk->capabilities & LBA_48)
-			dprintf("LBA48 ");
+			dprintf(" using LBA48");
 		else if (disk->capabilities & LBA_28)
-			dprintf("LBA28 ");
+			dprintf(" using LBA28");
 		else
-			dprintf("CHS=%i/%i/%i ", (int)disk->cyls, (int)disk->heads, (int)disk->sectors);
-
+			dprintf(" using CHS=%i/%i/%i", (int)disk->cyls, (int)disk->heads, (int)disk->sectors);
 	}
 
-/*		dprintf("ata%s-%s: %s %s%s%lliMb%s, CHS=%i/%i/%i %s\n", (disk->controller==0) ? "0" : "1",
-																				drive[(disk->drive == 0xA0) ? 1 : 0],
-																				drive_id->model,
-																				&drive_id->model[old_i],
-																				disktype[type],
-																				disk->capacity / 2048,
-																				cache,
-																				disk->cyls,
-																				disk->heads,
-																				disk->sectors,
-																				(drive_id->dword_io != 0) ? "(32bits)" : "");
-*/
+	/* (in 512 byte sectors) */
+	if (drive_id->buf_size)
+		dprintf(", %iKB cache", drive_id->buf_size / 2);
 
 	dprintf("\n");
+
+	#ifdef DISK_ATA_DEBUG
+		dprintf("ATA-DEBUG: max_mulsect=%i\n", drive_id->max_mulsect);
+	#endif
 
 }
 
@@ -127,12 +134,12 @@ static int lba_capacity_is_ok (struct drive_id_t *drive_id) {
 	u32 lba_sects, chs_sects, head, tail;
 
 
-   /*
-    * The ATA spec tells large drives to return
-    * C/H/S = 16383/16/63 independent of their size.
-    * Some drives can be jumpered to use 15 heads instead of 16.
-    * Some drives can be jumpered to use 4092 cyls instead of 16383.
-    */
+	/*
+	 * The ATA spec tells large drives to return
+	 * C/H/S = 16383/16/63 independent of their size.
+	 * Some drives can be jumpered to use 15 heads instead of 16.
+	 * Some drives can be jumpered to use 4092 cyls instead of 16383.
+	 */
 
 	if (((drive_id->cyls == 16383) || ((drive_id->cyls == 4092) &
 		(drive_id->cur_cyls == 16383))) && (drive_id->sectors == 63) &&
@@ -187,6 +194,9 @@ static void check_hpa (struct ata_disk *disk, struct drive_id_t *drive_id) {
 	/* Host protected area !!! */
 
 /*
+
+	Code from Linux:
+
 	printk(KERN_INFO "%s: Host Protected Area detected.\n"
 			 "\tcurrent capacity is %llu sectors (%llu MB)\n"
 			 "\tnative  capacity is %llu sectors (%llu MB)\n",
@@ -307,11 +317,11 @@ static void ide_hd_init_size (struct ata_disk *disk, struct drive_id_t *drive_id
  */
 static void extended_part (struct ata_disk *disk, int begin) {
 
-	u32	i;
-	u16  *tmp;
-	u16 	base = ata_controller[disk->controller].io_base;
-	u8 	cyl_LSB, cyl_MSB;
-	struct chs_t chs;
+	u32				i;
+	u16				*tmp;
+	u16				base = ata_controller[disk->controller].io_base;
+	u8					cyl_LSB, cyl_MSB;
+	struct chs_t	chs;
 	struct partition_table_t *partition_table;
 
 
@@ -323,9 +333,9 @@ static void extended_part (struct ata_disk *disk, int begin) {
 
 	if (disk->capabilities & (LBA_28 | LBA_48)) {
 		chs.sector = begin & 0xff;
-		cyl_LSB    = (begin >> 8) & 0xff;;
+		cyl_LSB    = (begin >> 8) & 0xff;
 		cyl_MSB    = (begin >> 16) & 0xff;
-		chs.head   = ((begin >> 24) & 0xf) | 0x40 ;
+		chs.head   = ((begin >> 24) & 0xf) | 0x40;
 	}
 	else {
 		hd_log_to_chs(disk, begin, &chs);
@@ -335,10 +345,10 @@ static void extended_part (struct ata_disk *disk, int begin) {
 
 	outportb(base + NRSECT_REG, 1);										/* Read 1 sector */
 	outportb(base + SECTOR_REG, chs.sector);							/* Sector number */
-	outportb(base + CYL_LSB_REG, cyl_LSB);  							/* Cylinder number (LSB) */
+	outportb(base + CYL_LSB_REG, cyl_LSB);								/* Cylinder number (LSB) */
 	outportb(base + CYL_MSB_REG, cyl_MSB);								/* Cylinder number (MSB) */
 	outportb(base + DRIVE_HEAD_REG, chs.head | disk->drive);		/* Head */
-	outportb(base + CMD_REG, WIN_READ); 								/* Read sector command */
+	outportb(base + CMD_REG, WIN_READ);									/* Read sector command */
 
 	if ((!drive_error(disk)) && data_ready(disk)) {
 		/* Data is ready, no error */
@@ -395,8 +405,8 @@ static void extended_part (struct ata_disk *disk, int begin) {
 static void partition_check (struct ata_disk *disk) {
 
 	int	i;
-	u16  *tmp;
-	u16 	base = ata_controller[disk->controller].io_base;
+	u16	*tmp;
+	u16	base = ata_controller[disk->controller].io_base;
 	struct partition_table_t *partition_table;
 
 
@@ -409,11 +419,11 @@ static void partition_check (struct ata_disk *disk) {
 	}
 
 	outportb(base + NRSECT_REG, 1);						/* Read 1 sector */
-   outportb(base + SECTOR_REG, 1);						/* Sector number */
-   outportb(base + CYL_LSB_REG, 0); 					/* Cylinder number (LSB) */
-   outportb(base + CYL_MSB_REG, 0); 					/* Cylinder number (MSB) */
-   outportb(base + DRIVE_HEAD_REG, disk->drive);	/* Head 0 */
-   outportb(base + CMD_REG, WIN_READ); 				/* Read sector command */
+	outportb(base + SECTOR_REG, 1);						/* Sector number */
+	outportb(base + CYL_LSB_REG, 0);						/* Cylinder number (LSB) */
+	outportb(base + CYL_MSB_REG, 0);						/* Cylinder number (MSB) */
+	outportb(base + DRIVE_HEAD_REG, disk->drive);	/* Head 0 */
+	outportb(base + CMD_REG, WIN_READ);					/* Read sector command */
 
 	if ((!drive_error(disk)) && data_ready(disk)) {
 		/* Data is ready, no error */
@@ -423,7 +433,7 @@ static void partition_check (struct ata_disk *disk) {
 		}
 	}
 	else {
-		dprintf("cannot read sector 1");
+		dprintf("cannot read sector partition table");
 	}
 
 	tmp -= 256;
@@ -481,6 +491,8 @@ static void partition_check (struct ata_disk *disk) {
  */
 static void ide_init (int command, struct ata_disk *disk, struct drive_id_t *drive_id) {
 
+	ata_controller[disk->controller].install_interrupt_handler = 1;
+
 	if (command == ATA_IDENTIFY) {
 	/* If it is an ATA device, we suppose it's a hard drive and we give it
 	 * type 2 */
@@ -505,7 +517,7 @@ static void ide_init (int command, struct ata_disk *disk, struct drive_id_t *dri
 
 		print_info(disk, drive_id);
 	}
-	
+
 }
 
 
@@ -562,8 +574,23 @@ static void detect_drive (struct ata_disk *disk) {
 						}
 						ide_init(ATAPI_IDENTIFY, disk, drive_id);
 					}
+					else {
+						#ifdef DISK_ATA_DEBUG
+							dprintf("ATA-DEBUG: data not ready or drive error !!!\n");
+						#endif
+					}
+				}
+				else {
+					#ifdef DISK_ATA_DEBUG
+						dprintf("ATA-DEBUG: drive is still busy !!!\n");
+					#endif
 				}
 			}
+		}
+		else {
+			#ifdef DISK_ATA_DEBUG
+				dprintf("ATA-DEBUG: drive is still busy !!!\n");
+			#endif
 		}
 	}
 
@@ -632,14 +659,17 @@ inportb(0x1f3));*/
 
 void ide_detect (void) {
 
-/*	int i;*/
+	int i;
 
 
 	/* We first initialize the 'ata_controller' array with default values*/
 
 	grab_ioports(0x1f0 ,8);
 	grab_ioports(0x170 ,8);
-  
+
+	for (i = 0 ; i < MAX_IDE_CONTROLLERS ; i++)
+		memset(&ata_controller[i], 0, sizeof(struct ata_controller_t));
+
 	ata_controller[0].io_base					= 0x1f0;
 	ata_controller[0].irq						= 14;
 	ata_controller[1].io_base					= 0x170;
