@@ -73,34 +73,37 @@ static int lba_capacity_is_ok (struct drive_id_t *drive_id) {
  * Print some informations about the device.
  * The 'command' parameter is here to know if it is an ATA or an ATAPI device so
  * that we can register infos in the right place.
+ *
+ * ucosty: fixed string fighting issues
+ *         info printed in one go
  */
 static void print_ide_info (int command, struct ata_disk *disk, struct drive_id_t *drive_id) {
 
 	int  i, old_i, size;
 	char j;
+	const char *drive[] = {"slave", "master"};
+	const char *disktype[] = {", DISK drive, ", ", FLOPPY drive ", ", TAPE drive ", ", CD/DVD-ROM drive ", ", UNKNOW drive (type=%i) " };
+	char cache[20];
 
-/*	int len;
-	char str[160];*/
-
-/*	len = sprintf(&str[0], "a%i ", 1);
+	/*len = sprintf(&str[0], "a%i ", 1);
 print("len=%i\n", len);
 	sprintf(&str[len], "b%i\n", 2);
-	print("%s", &str[0]);*/
+	print("%s", str);*/
 
-	print("ata");
-	if (disk->controller == 0)
-		print("0-");
-	else if (disk->controller == 1)
-		print("1-");
-	else
-		print("?-");
+	//print("ata");
+//	if (disk->controller == 0)
+		//print("0-");
+//	else if (disk->controller == 1)
+		//print("1-");
+//	else
+		//print("?-");
 
-	if (disk->drive == 0xa0)
-		print("master: ");
-	else
-		print("slave: ");
+//	if (disk->drive == 0xa0)
+		//print("master: ");
+//	else
+		//print("slave: ");
 
-	/* First print the device name */
+	/* First //print the device name */
 	for (i = 0 ; i < 40 ; i ++) {
 		j = drive_id->model[i + 1];
 		drive_id->model[i + 1] = drive_id->model[i];
@@ -112,40 +115,40 @@ print("len=%i\n", len);
 	while (drive_id->model[i] != ' ') i++;
 
 	drive_id->model[i] = '\0';
-	print("%s", drive_id->model);
+	//print("%s", drive_id->model);
 	i++;
 
 	while ((drive_id->model[i] == ' ') || (i == 40)) i++;
 
-	if (i < 40) print(" ");
-
+	//if (i < 40) print(" ");
+	old_i = 0;
 	old_i = i;
 	while ((drive_id->model[i] != ' ') && (i < 40)) i++;
 
 	drive_id->model[i] = '\0';
-	print("%s", &drive_id->model[old_i]);
+	//print("%s", &drive_id->model[old_i]);
 
 	/* OK, the drive model is written, that was not funnny */
 
 	if (command == ATA_IDENTIFY) {
 	/* If it is an ATA device, we suppose it's a hard drive and we give it
 	 * type 2 */
-		print(", DISK drive, ");
+		//print(", DISK drive, ");
 
 		disk->type = 0x02;
 
-		/* Print hard drive size */
+		/* //print hard drive size */
 
 		if (((drive_id->capability & 2) == 2) & lba_capacity_is_ok(drive_id)) {
 			/* Device supports LBA */
 			disk->type = disk->type | 0x80;
-			print("%iMb", (int)(drive_id->lba_capacity / 2048));
+			//print("%iMb", (int)(drive_id->lba_capacity / 2048));
 			disk->lba_sectors = drive_id->lba_capacity;
 
-			if (drive_id->buf_size != 0)
-			 	 print(" w/%ik cache", drive_id->buf_size / 2);
+			//if (drive_id->buf_size != 0)
+			 	 //print(" w/%ik cache", drive_id->buf_size / 2);
 
-			print(" using LBA ");
+			//print(" using LBA ");
 		} else {
 			/* Device doesn't support LBA */
 			if (drive_id->cur_cyls == 0) {
@@ -164,22 +167,23 @@ print("len=%i\n", len);
 				disk->sectors = drive_id->cur_sectors;
 			}
 
-			print("%iMb", size);
+			//print("%iMb", size);
+			(void)size; // only used by the print above
 
-			if (drive_id->buf_size != 0)
-				 print(" w/%ik cache", drive_id->buf_size / 2);
+			//if (drive_id->buf_size != 0)
+				 //print(" w/%ik cache", drive_id->buf_size / 2);
 
-			print(", CHS=%i/%i/%i ", disk->cyls, disk->heads, disk->sectors);
+			//print(", CHS=%i/%i/%i ", disk->cyls, disk->heads, disk->sectors);
 
 		}
 
 		/* Does it support 32bits I/O ? */
 		if (drive_id->dword_io != 0) {
 			disk->capabilities |= DWORD_IO;
-			print("(32bits)\n");
+			//print("(32bits)\n");
 		}
-		else
-			print("\n");
+		//else
+		//	print("\n");
 
 	} else {
 		/* If it is an ATAPI device, we get his type :
@@ -188,7 +192,7 @@ print("len=%i\n", len);
 		 * 0 : IDE FLOPPY (ZIP drive) */
 
 		disk->type = (drive_id->config >> 8) & 0x1f;
-
+/*
 		switch (disk->type) {
 			case 0: print(", FLOPPY drive "); break;
 			case 1: print(", TAPE drive "); break;
@@ -198,22 +202,33 @@ print("len=%i\n", len);
 
 		if (drive_id->buf_size != 0)
 			 print("w/%dk cache ", drive_id->buf_size / 2);
-
+*/
 		/* Does it support 32bits I/O ? */
 		if (drive_id->dword_io != 0) {
 			disk->capabilities |= DWORD_IO;
-			print("(32bits)\n");
+		//	print("(32bits)\n");
 		}
-		else
-			print("\n");
+		//else
+		//	print("\n");
 
 	}
+	
+	unsigned int type;
+	switch(disk->type) {
+		case 0: type = 1; break;
+		case 1: type = 2; break;
+		case 2: type = 0; break;
+		case 5: type = 3; break;
+		default: type = 4; break;
+	}
+	
+	//ucosty: this mess means the strings wont mix on print ;)
+	
+	((drive_id->buf_size / 2) > 0) ? sprintf(cache, " w/%ik cache", (drive_id->buf_size / 2)) : sprintf(cache, ""); //cache is optional
+	
+	print("ata%s-%s: %s %s%s%iMb%s, CHS=%i/%i/%i %s\n", (disk->controller==0) ? "0" : "1", drive[(disk->drive == 0xA0) ? 1 : 0], drive_id->model, &drive_id->model[old_i], disktype[type], (int)(drive_id->lba_capacity / 2048), cache, disk->cyls, disk->heads, disk->sectors, (drive_id->dword_io!=0) ? "(32bits)" : "");
 
 }
-
-
-
-
 
 
 /*
