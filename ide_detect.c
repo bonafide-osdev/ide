@@ -9,18 +9,86 @@
 
 
 
+int ext_no = 5;
+
+
 
 /*
  * extended_part
  *
  * Register some informations about extended partitions
+ *
  */
 static void extended_part (struct ata_disk *disk, int begin) {
 
-	// Not written yet
-	(void)disk;
-	(void)begin;
+	u32	i;
+	u16  *tmp;
+	u16 	base = ata_controller[disk->controller].io_base;
+	u8 	cyl_LSB, cyl_MSB;
+	struct chs_t chs;
+	struct partition_table_t *partition_table;
 
+
+	tmp = malloc(512);
+	if (tmp == NULL) {
+		print("Not enough memory\n");
+		return;
+	}
+
+	if (disk->lba_sectors != 0) {
+		chs.sector = begin & 0xff;
+		cyl_LSB    = (begin >> 8) & 0xff;;
+		cyl_MSB    = (begin >> 16) & 0xff;
+		chs.head   = ((begin >> 24) & 0xf) | 0x40 ;
+	}
+	else {
+		hd_log_to_chs(disk, begin, &chs);
+		cyl_LSB = chs.cylinder & 0xff;
+		cyl_MSB = (chs.cylinder >> 8) & 0xff;
+	}
+
+	outportb(base + NRSECT_REG, 1);										/* Read 1 sector */
+	outportb(base + SECTOR_REG, chs.sector);							/* Sector number */
+	outportb(base + CYL_LSB_REG, cyl_LSB);  							/* Cylinder number (LSB) */
+	outportb(base + CYL_MSB_REG, cyl_MSB);								/* Cylinder number (MSB) */
+	outportb(base + DRIVE_HEAD_REG, chs.head | disk->drive);		/* Head */
+	outportb(base + CMD_REG, WIN_READ); 								/* Read sector command */
+
+	if ((!drive_error(disk)) && data_ready(disk)) {
+		/* Data is ready, no error */
+		for (i = 0 ; i < 256 ; i++) {
+			*tmp = inportw(base);
+			tmp ++;
+		}
+	}
+	else {
+		print("\nextended_part: cannot read sector\n");
+	}
+
+	tmp -= 256;
+	partition_table = (struct partition_table_t *)tmp;
+
+	/* Verify 'magic word' to know if the partition table is valid */
+	if (partition_table->magic_word != 0xaa55)
+		 print("!");
+
+	for (i = 3 ; i < 4 ; i++) {
+		switch (partition_table->entry[i].type) {
+			case 0x05: extended_part(disk, partition_table->entry[i].dist_sec + begin); break;
+			case 0x0f: extended_part(disk, partition_table->entry[i].dist_sec + begin); break;
+			default:
+				if (partition_table->entry[i].type != 0 && ext_no < MAX_NB_PARTITIONS) {
+					disk->partition[ext_no].type  = partition_table->entry[i].type;
+					disk->partition[ext_no].begin = partition_table->entry[i].dist_sec + begin;
+					disk->partition[ext_no].size  = partition_table->entry[i].size;
+					print("part%i ", ext_no);
+					ext_no++;
+				}
+				
+		}
+	}
+
+	free(tmp);
 }
 
 
@@ -61,10 +129,8 @@ static void partition_check (struct ata_disk *disk) {
 		/* Data is ready, no error */
 		for (i = 0 ; i < 256 ; i++) {
 			*tmp = inportw(base);
-//			print("%i: 0x%x ", i, *tmp);
 			tmp ++;
 		}
-
 	}
 	else {
 		print("cannot read sector 1");
