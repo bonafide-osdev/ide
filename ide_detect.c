@@ -35,7 +35,7 @@ static void extended_part (struct ata_disk *disk, int begin) {
 		return;
 	}
 
-	if (disk->lba_sectors != 0) {
+	if (disk->capacity != 0) {
 		chs.sector = begin & 0xff;
 		cyl_LSB    = (begin >> 8) & 0xff;;
 		cyl_MSB    = (begin >> 16) & 0xff;
@@ -289,7 +289,7 @@ static void print_ide_info (int command, struct ata_disk *disk, struct drive_id_
 		if (((drive_id->capability & 2) == 2) & lba_capacity_is_ok(drive_id)) {
 			/* Device supports LBA */
 			disk->type = disk->type | 0x80;
-			disk->lba_sectors = drive_id->lba_capacity;
+			disk->capacity = drive_id->lba_capacity;
 
 			unsigned int type;
 			switch(disk->type) {
@@ -425,6 +425,7 @@ static void detect_drive (struct ata_disk *disk) {
 
 	if (!drive_busy(disk)) {
 		/* Send 'ATA identify' command */
+
 		outportb(ata_controller[disk->controller].io_base + CMD_REG, ATA_IDENTIFY);
 		if (!drive_busy(disk)) {
 			if (data_ready(disk) && (!drive_error(disk))) {

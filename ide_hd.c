@@ -10,7 +10,7 @@
 /*
  * Get drive maximum capacity
  */
-unsigned long long read_native_max_address_ext (void) {
+static unsigned long long read_native_max_address_ext (void) {
 
 	return 0;
 
@@ -24,7 +24,7 @@ unsigned long long read_native_max_address_ext (void) {
 /*
  * Get drive maximum capacity
  */
-u32 read_native_max_address (void) {
+static u32 read_native_max_address (void) {
 
 	return 0;
 

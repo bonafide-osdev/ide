@@ -4,6 +4,8 @@
 #define SLAVE	1
 
 
+#define ATA_COMMANDS_BUFFER	256
+
 #define MAX_NB_PARTITIONS		10
 #define MAX_IDE_CONTROLLERS	2
 
@@ -47,10 +49,12 @@ struct ata_disk {
 	u16	heads;			/* Nb of heads */
 	u16	sectors;			/* Nb of sectors per track */
 
-	/* lba_sectors is initialized only if drive has type 0x82 */
-	u32	lba_sectors;	/* Total number of sectors */
+	u32	capacity;
+
+	unsigned long long	lba48_capacity;	/* Total number of sectors */
 
 	u32 	capabilities;
+
 	struct partition_t	partition[MAX_NB_PARTITIONS];
 };
 
@@ -210,10 +214,7 @@ struct drive_id_t {
 	u16 word97;
 	u16 word98;
 	u16 word99;
-	u16 word100;
-	u16 word101;
-	u16 word102;
-	u16 word103;
+	unsigned long long lba_capacity_2;/* 48-bit total number of sectors */
 	u16 word104;
 	u16 word105;
 	u16 word106;
@@ -331,3 +332,11 @@ void	ide_detect (void);
 int	probe_controller(struct ata_disk *disk);
 void  ide_wait (void);
 void	select_drive(struct ata_disk *disk);
+
+
+
+/* Functions declared in ide_hd.c */
+void 	check_hpa (struct ata_disk *disk, struct drive_id_t *drive_id);
+int 	hpa_support (struct drive_id_t *drive_id);
+void 	ide_hd_init_size (struct ata_disk *disk, struct drive_id_t *drive_id);
+int 	lba48_support (struct drive_id_t *drive_id);

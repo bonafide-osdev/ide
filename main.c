@@ -5,7 +5,6 @@
 #include "locks.h"
 #include "malloc.h"
 
-#define ATA_COMMANDS_BUFFER 4096 // one page
 
 /* Global variables */
 struct ata_controller_t ata_controller[MAX_IDE_CONTROLLERS];
