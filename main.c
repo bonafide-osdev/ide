@@ -2,7 +2,7 @@
 #include "os.h"
 #include "ide.h"
 #include "diag.h"
-
+#include "locks.h"
 
 
 /* Global variables */
@@ -17,7 +17,9 @@ void entry(void) {
 
 	set_ipc_name("DISK-ATA");
 
+	grab_startup_lock();
 	ide_detect();
+	release_startup_lock();
 
 	while(1) i_give_up();
 }
