@@ -25,6 +25,9 @@
 
 
 
+/*
+ *
+ */
 void CMD_READ_handler (int controller_nb) {
 
 	u16							data;
@@ -47,18 +50,26 @@ void CMD_READ_handler (int controller_nb) {
 
 	/* Test controller status */
 
-	if (!drive_error(disk) && data_ready(disk)) {
-		req->nb_done++;
-		for (i = 0 ; i < 256 ; i++) {
-			data = inportw(controller->io_base);
-			memcpy(&buffer[i], &data, sizeof(data));
+	if (!drive_error(disk)) {
+		if (data_ready(disk)) {
+			req->nb_done++;
+			for (i = 0 ; i < 256 ; i++) {
+				data = inportw(controller->io_base);
+				memcpy(&buffer[i], &data, sizeof(data));
+			}
+			if (req->nb_sectors == req->nb_done) {
+				del_current_request(controller_nb);
+			}
 		}
-		if (req->nb_sectors == req->nb_done) {
+		else {
+			printf_bochs("IDE: CMD_READ_handler: no data !!!\n");
+			/* (the request fails, rather than waiting for ever) */
+			req->errors++;
 			del_current_request(controller_nb);
 		}
 	}
 	else {
-		printf_bochs("IDE: CMD_READ_handler: ERROR !!!\n");
+		printf_bochs("IDE: CMD_READ_handler: ERROR (0x%x)!!!\n", (unsigned)inportb(controller->io_base + ERR_REG));
 		/* (the request fails, rather than waiting for ever) */
 		req->errors++;
 		del_current_request(controller_nb);
@@ -70,6 +81,11 @@ void CMD_READ_handler (int controller_nb) {
 
 
 
+
+
+/*
+ *
+ */
 void unexpected_interrupt (int controller_nb) {
 
 	struct ata_controller_t *controller;
@@ -96,6 +112,9 @@ void unexpected_interrupt (int controller_nb) {
 
 
 
+/*
+ *
+ */
 void ide_interrupt_handler (struct ata_controller_t *controller) {
 
 	u16	irq;
