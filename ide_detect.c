@@ -1,0 +1,345 @@
+#include "io.h"
+#include "os.h"
+#include "ide.h"
+#include "diag.h"
+#include "malloc.h"
+
+
+extern struct ata_disk ata_disks[MAX_IDE_CONTROLLERS][2];
+
+
+
+
+
+
+/*
+ * lba_capacity_is_ok
+ *
+ * Performs a sanity check on the claimed "lba_capacity" value for a drive.
+ *
+ * Returns 1 if lba_capacity looks sensible, 0 otherwise
+ *
+ * NOTE: Code adpated from Linux 2.4.22 (drivers/ide/ide-disk.c)
+ */
+static int lba_capacity_is_ok (struct drive_id_t *drive_id) {
+
+	u32 lba_sects, chs_sects, head, tail;
+
+
+	if (((drive_id->command_set_2 & 0x400) == 0x400) &
+		 ((drive_id->cfs_enable_2 & 0x400) == 0x400)) {
+		 	print("48-bit Drive (not supported)");
+			return 0;
+	}
+
+   /*
+    * The ATA spec tells large drives to return
+    * C/H/S = 16383/16/63 independent of their size.
+    * Some drives can be jumpered to use 15 heads instead of 16.
+    * Some drives can be jumpered to use 4092 cyls instead of 16383.
+    */
+
+	if (((drive_id->cyls == 16383) || ((drive_id->cyls == 4092) &
+		(drive_id->cur_cyls == 16383))) && (drive_id->sectors == 63) &&
+		((drive_id->heads == 15) || (drive_id->heads == 16)) &&
+		(drive_id->lba_capacity >= 16383 * 63 * drive_id->heads)) return 1;
+
+	lba_sects = drive_id->lba_capacity;
+	chs_sects = drive_id->cyls * drive_id->heads * drive_id->sectors;
+
+	/* Perform a rough sanity check on lba_sects:  within 10% is OK */
+	if ((lba_sects - chs_sects) < chs_sects / 10) return 1;
+
+	/* Some drives have the word order reversed */
+	head = ((lba_sects >> 16) & 0xffff);
+	tail = lba_sects & 0xffff;
+
+	lba_sects = (tail << 16) | head;
+	if ((lba_sects - chs_sects) < (chs_sects / 10)) {
+		drive_id->lba_capacity = lba_sects;
+		return 1;	/* lba_capacity is (now) good */
+	}
+
+	return 0;
+
+}
+
+
+
+
+
+
+/*
+ * print_ide_info
+ *
+ * Print some informations about the device.
+ * The 'command' parameter is here to know if it is an ATA or an ATAPI device so
+ * that we can register infos in the right place.
+ */
+static void print_ide_info (int command, struct ata_disk *disk, struct drive_id_t *drive_id) {
+
+	int  i, old_i, size;
+	char j;
+
+
+	print("ata");
+	if (disk->controller == 0)
+		print("0-");
+	else if (disk->controller == 1)
+		print("1-");
+	else
+		print("?-");
+
+	if (disk->drive == 0xa0)
+		print("master: ");
+	else
+		print("slave: ");
+
+	/* First print the device name */
+	for (i = 0 ; i < 40 ; i ++) {
+		j = drive_id->model[i + 1];
+		drive_id->model[i + 1] = drive_id->model[i];
+		drive_id->model[i] = j;
+		i++;
+	}
+
+	i = 0;
+	while (drive_id->model[i] != ' ') i++;
+
+	drive_id->model[i] = '\0';
+	print("%s", drive_id->model);
+	i++;
+
+	while ((drive_id->model[i] == ' ') || (i == 40)) i++;
+
+	if (i < 40) print(" ");
+
+	old_i = i;
+	while ((drive_id->model[i] != ' ') && (i < 40)) i++;
+
+	drive_id->model[i] = '\0';
+	print("%s", &drive_id->model[old_i]);
+
+	/* OK, the drive model is written, that was not funnny */
+
+	if (command == ATA_IDENTIFY) {
+	/* If it is an ATA device, we suppose it's a hard drive and we give it
+	 * type 2 */
+		print(", DISK drive, ");
+
+		/* Print hard drive size */
+
+		if (((drive_id->capability & 2) == 2) & lba_capacity_is_ok(drive_id)) {
+			/* Device supports LBA */
+			disk->type = disk->type | 0x80;
+			print("%iMb ", (int)(drive_id->lba_capacity / 2048));
+			disk->lba_sectors = drive_id->lba_capacity;
+
+			if (drive_id->buf_size != 0)
+			 	 print("w/%ik cache ", drive_id->buf_size / 2);
+
+			print("using LBA ");
+		} else {
+			/* Device doesn't support LBA */
+			if (drive_id->cur_cyls == 0) {
+				size = (drive_id->cyls *
+						  drive_id->heads *
+						  drive_id->sectors) / 2048;
+				disk->cyls = drive_id->cyls;
+				disk->heads = drive_id->heads;
+				disk->sectors = drive_id->sectors;
+			} else {
+				size = (drive_id->cur_cyls *
+						  drive_id->cur_heads *
+						  drive_id->cur_sectors) / 2048;
+				disk->cyls = drive_id->cur_cyls;
+				disk->heads = drive_id->cur_heads;
+				disk->sectors = drive_id->cur_sectors;
+			}
+
+			print("%iMb", size);
+
+			if (drive_id->buf_size != 0)
+				 print("w/%ik cache", drive_id->buf_size / 2);
+
+			print(", CHS=%i/%i/%i ", disk->cyls, disk->heads, disk->sectors);
+
+		}
+
+		/* Does it support 32bits I/O ? */
+		if (drive_id->dword_io != 0) {
+			disk->capabilities |= DWORD_IO;
+			print("(32bits)\n");
+		}
+		else
+			print("\n");
+
+	} else {
+		/* If it is an ATAPI device, we get his type :
+		 * 5 : CD-ROM or DVD-ROM
+		 * 1 : IDE TAPE
+		 * 0 : IDE FLOPPY (ZIP drive) */
+	}
+
+}
+
+
+
+
+
+
+/*
+ * detect_drive
+ *
+ */
+static void detect_drive (struct ata_disk *disk) {
+
+	int i;
+	u16 *tmp;
+	struct drive_id_t *drive_id;
+
+
+	drive_id = malloc(sizeof(struct drive_id_t));
+	if (drive_id == NULL) {
+		print("DISK-ATA: not enough memory !!!\n");
+		return;
+	}
+
+	select_drive(disk);
+
+	if (!drive_busy(disk)) {
+		/* Send 'ATA identify' command */
+		outportb(disk->io_base + CMD_REG, ATA_IDENTIFY);
+		if (!drive_busy(disk)) {
+			if (data_ready(disk) && (!drive_error(disk))) {
+				/* Data is ready, no error. So, let's read some words */
+				tmp = (u16 *)drive_id;
+				for (i = 0 ; i < 256 ; i++) {
+					*tmp = inportw(disk->io_base);
+					tmp ++;
+				}
+				print_ide_info(ATA_IDENTIFY, disk, drive_id);
+			}
+			else {
+				/* ATA_IDENTIFY didn't work. Try ATAPI_IDENTIFY */
+				outportb(disk->io_base + CMD_REG, ATAPI_IDENTIFY);
+				if (!drive_busy(disk)) {
+					if (data_ready(disk) && (!drive_error(disk))) {
+						tmp = (u16 *)drive_id;
+						for (i = 0 ; i < 256 ; i++) {
+							*tmp = inportw(disk->io_base);
+							tmp ++;
+						}
+						print_ide_info(ATAPI_IDENTIFY, disk, drive_id);
+					}
+				}
+			}
+		}
+	}
+
+}
+
+
+
+
+
+
+/*
+ * probe_controller
+ *
+ * Returns 1 if the controller answers, else 0
+ *
+ */
+int probe_controller(struct ata_disk *disk) {
+
+	u8 res1, res2;
+
+
+	if (disk->io_base == 0) return 0;
+
+	#ifdef DISK_ATA_DEBUG
+		print("DISK-ATA: Trying to find an IDE controller at 0x%x...  ", disk->io_base);
+	#endif
+
+/*	res1 = inportb(disk->io_base + NRSECT_REG);
+	res2 = inportb(disk->io_base + SECTOR_REG);*/
+
+/*	print("\nres1=0x%x, res2=0x%x    0x%x   0x%x\n", res1, res2, inportb(0x1f2),
+inportb(0x1f3));*/
+
+	outportb(disk->io_base + NRSECT_REG, 0x55);
+	outportb(disk->io_base + SECTOR_REG, 0xaa);
+
+	__asm__ volatile("nop\n\t"
+				"nop\n\t"
+				"nop\n\t"
+				"nop\n\t"
+				"nop\n\t"
+				"nop\n\t");
+
+	res1 = inportb(disk->io_base + NRSECT_REG);
+	res2 = inportb(disk->io_base + SECTOR_REG);
+
+/*	print("res1=0x%x, res2=0x%x\n", res1, res2);*/
+
+	if ((res1 == 0x55) && (res2 == 0xaa))
+		return 1;
+	else
+		return 0;
+
+}
+
+
+
+
+
+
+void ide_detect (void) {
+
+/*	int i;*/
+
+
+	/* We first initialize the 'ata_disks' array with default values*/
+
+	/* Primary controller master init */
+	ata_disks[0][MASTER].type				= 0xff;
+	ata_disks[0][MASTER].controller		= 00;
+	ata_disks[0][MASTER].drive 			= 0xa0;
+	ata_disks[0][MASTER].io_base			= 0x1f0;
+	ata_disks[0][MASTER].irq				= 14;
+	ata_disks[0][MASTER].capabilities	= 0;
+
+	/* Primary controller slave init */
+	ata_disks[0][SLAVE].type			= 0xff;
+	ata_disks[0][SLAVE].controller	= 00;
+	ata_disks[0][SLAVE].drive 			= 0xb0;
+	ata_disks[0][SLAVE].io_base		= 0x1f0;
+	ata_disks[0][SLAVE].irq 			= 14;
+	ata_disks[0][SLAVE].capabilities	= 0;
+
+	/* Secondary controller master init */
+	ata_disks[1][MASTER].type				= 0xff;
+	ata_disks[1][MASTER].controller		= 01;
+	ata_disks[1][MASTER].drive 			= 0xa0;
+	ata_disks[1][MASTER].io_base			= 0x170;
+	ata_disks[1][MASTER].irq				= 15;
+	ata_disks[1][MASTER].capabilities	= 0;
+
+	/* Secondary controller slave init */
+	ata_disks[1][SLAVE].type			= 0xff;
+	ata_disks[1][SLAVE].controller	= 01;
+	ata_disks[1][SLAVE].drive 			= 0xb0;
+	ata_disks[1][SLAVE].io_base		= 0x170;
+	ata_disks[1][SLAVE].irq 			= 15;
+	ata_disks[1][SLAVE].capabilities	= 0;
+
+/*	for (i = 0 ; i < MAX_IDE_CONTROLLERS ; i++) {
+		if (probe_controller(&ata_disks[i][MASTER]))
+			print("OK\n");
+		else
+			print("\n");
+	}*/
+
+	detect_drive(&ata_disks[0][MASTER]);
+
+}

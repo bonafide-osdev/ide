@@ -1,26 +1,217 @@
+#define DISK_ATA_DEBUG 1
 
-/* registers drives information */
+#define MASTER 0
+#define SLAVE	1
 
+
+#define MAX_IDE_CONTROLLERS	2
+
+
+
+/* Disk capabilities */
+#define DWORD_IO	1
+
+
+
+/* Store drive information */
 struct ata_disk {
-	char				type; 			/* 0xff: No drive
-												0x82: Hard drive using LBA
-												0x05: CD-ROM or DVD-ROM
-												0x02: Hard drive without LBA
-												0x01: IDE TAPE
-												0x00: IDE FLOPPY */
+	u8		type; 			/* 0xff: No drive
+									0x82: Hard drive using LBA
+									0x05: CD-ROM or DVD-ROM
+									0x02: Hard drive without LBA
+									0x01: IDE TAPE
+									0x00: IDE FLOPPY */
 
-	char				irq;				/* IDE controller IRQ */
-	short 			capabilities;
-	short 			io_base;
+	u8		irq;				/* IDE controller IRQ */
+	u8		drive;			/* MASTER = 0xa0, SLAVE = 0xb0 */
+	u8 	controller; 	/* ATA controller on which the drive is */
+	u16	io_base;
 
 	/* cyls, heads and sectors are initialized only if drive has type 0x02. */
-	short 			cyls; 			/* Nb of cylinders */
-	short 			heads;			/* Nb of heads */
-	short 			spt;				/* Nb of sectors per track */
+	u16	cyls; 			/* Nb of cylinders */
+	u16	heads;			/* Nb of heads */
+	u16	sectors;			/* Nb of sectors per track */
 
 	/* lba_sectors is initialized only if drive has type 0x82 */
-	unsigned int	lba_sectors;	/* Total number of sectors */
+	u32	lba_sectors;	/* Total number of sectors */
+	u32 	capabilities;
 };
+
+
+
+
+
+
+struct drive_id_t {
+	u16 config;				/* General configuration (obselete) */
+	u16 cyls; 				/* Number of cylinders */
+	u16 reserved2;			/* Specific configuration */
+	u16 heads;				/* Number of logical heads */
+	u16 track_bytes;		/* Obsolete */
+	u16 sector_bytes; 	/* Obsolete */
+	u16 sectors;			/* Number of logical sectors per logical track */
+	u16 vendor0;			/* vendor unique */
+	u16 vendor1;			/* vendor unique */
+	u16 vendor2;			/* vendor unique */
+	char serial_no[20];	/* Serial number */
+	u16 buf_type;			/* Obsolete */
+	u16 buf_size;			/* 512 byte increments; 0 = not_specified */
+	u16 ecc_bytes; 		/* Obsolete */
+	char fw_rev[8];		/* Firmware revision */
+	char model[40]; 		/* Model number */
+	u8  max_mulsect;		/* read/write multiple support */
+	u8  vendor3;			/* vendor unique */
+	u16 dword_io;			/* 0 = not_implemented; 1 = implemented */
+	u8  vendor4;			/* vendor unique */
+	u8  capability;		/* bits 0:DMA  1:LBA  2:IORDYsw  3:IORDYsup */
+	u16 reserved50;		/* reserved (word 50) */
+	u8  vendor5;			/* vendor unique */
+	u8  tPIO;				/* 0=slow, 1=medium, 2=fast */
+	u8  vendor6;			/* vendor unique */
+	u8  tDMA;				/* DMA speed ; 0=slow, 1=medium, 2=fast */
+	u16 field_valid;		/* bits 0:cur_ok 1:eide_ok */
+	u16 cur_cyls;			/* Current number of cylinders */
+	u16 cur_heads; 		/* Current number of heads */
+	u16 cur_sectors;		/* Current number of sectors per track */
+	u16 cur_capacity0;	/* Number of logical sectors */
+	u16 cur_capacity1;	/* 2 words, misaligned int */
+	u8  multsect;			/*  */
+	u8  multsect_valid;	/* If bit0==1 then multsect is valid */
+	u32 lba_capacity; 	/* Total number of sectors */
+	u16 dma_1word; 		/* single-word DMA info */
+	u16 dma_mword; 		/* multiple-word dma info */
+	u16 eide_pio_modes;	/* bits 0:mode3 1:mode4 */
+	u16 eide_dma_min; 	/* min mword dma cycle time (ns) */
+	u16 eide_dma_time;	/* recommended mword dma cycle time (ns) */
+	u16 eide_pio;			/* min cycle time (ns), no IORDY */
+	u16 eide_pio_iordy;	/* min cycle time (ns), with IORDY */
+	u16 word69;
+	u16 word70;
+	u16 word71;
+	u16 word72;
+	u16 word73;
+	u16 word74;
+	u16 word75;
+	u16 word76;
+	u16 word77;
+	u16 word78;
+	u16 word79;
+	u16 word80;
+	u16 word81;
+	u16 command_set_1;	/* 15: Obsolete
+									14: NOP command
+									13: READ_BUFFER
+									12: WRITE BUFFER
+									11: Obsolete
+									10: Host Protected Area
+									09: DEVICE Reset
+									08: SERVICE Interrupt
+									07: Release Interrupt
+									06: look-ahead
+									05: write cache
+									04: PACKET Command
+									03: Power Management Feature Set
+									02: Removable Feature Set
+									01: Security Feature Set
+									00: SMART Feature Set */
+
+	u16 command_set_2;	/* 15: Shall be ZERO
+									14: Shall be ONE
+									13: FLUSH CACHE EXT
+									12: FLUSH CACHE
+									11: Device Configuration Overlay
+									10: 48-bit Address Feature Set
+									09: Automatic Acoustic Management
+									08: SET MAX security
+									07: reserved 1407DT PARTIES
+									06: SetF sub-command Power-Up
+									05: Power-Up in Standby Feature Set
+									04: Removable Media Notification
+									03: APM Feature Set
+									02: CFA Feature Set
+									01: READ/WRITE DMA QUEUED
+									00: Download MicroCode */
+
+	u16 word84;
+	u16 cfs_enable_1; 	/* 15: Obsolete
+									14: NOP command
+									13: READ_BUFFER
+									12: WRITE BUFFER
+									11: Obsolete
+									10: Host Protected Area
+									09: DEVICE Reset
+									08: SERVICE Interrupt
+									07: Release Interrupt
+									06: look-ahead
+									05: write cache
+									04: PACKET Command
+									03: Power Management Feature Set
+									02: Removable Feature Set
+									01: Security Feature Set
+									00: SMART Feature Set */
+
+	u16 cfs_enable_2; 	/* 15: Shall be ZERO
+									14: Shall be ONE
+									13: FLUSH CACHE EXT
+									12: FLUSH CACHE
+									11: Device Configuration Overlay
+									10: 48-bit Address Feature Set
+									09: Automatic Acoustic Management
+									08: SET MAX security
+									07: reserved 1407DT PARTIES
+									06: SetF sub-command Power-Up
+									05: Power-Up in Standby Feature Set
+									04: Removable Media Notification
+									03: APM Feature Set
+									02: CFA Feature Set
+									01: READ/WRITE DMA QUEUED
+									00: Download MicroCode */
+
+	u16 word87;
+	u16 dma_ultra;
+	u16 word89;
+	u16 word90;
+	u16 word91;
+	u16 word92;
+	u16 word93;
+	u16 word94;
+	u16 word95;
+	u16 word96;
+	u16 word97;
+	u16 word98;
+	u16 word99;
+	u16 word100;
+	u16 word101;
+	u16 word102;
+	u16 word103;
+	u16 word104;
+	u16 word105;
+	u16 word106;
+	u16 word107;
+	u16 word108;
+	u16 word109;
+	u16 word110;
+	u16 word111;
+	u16 word112;
+	u16 word113;
+	u16 word114;
+	u16 word115;
+	u16 word116;
+	u16 word117;
+	u16 word118;
+	u16 word119;
+	u16 word120;
+	u16 word121;
+	u16 word122;
+	u16 word123;
+	u16 word124;
+	u16 word125;
+	u16 word126;
+	u16 word127;
+	u16 security;			/* bits 0:support 1:enable 2:locked 3:frozen */
+	u16 reserved[127];
+};
+
 
 
 
@@ -59,3 +250,14 @@ struct ata_disk {
 #define	WRERR_STAT	0x20 	/* Write fault */
 #define	READY_STAT	0x40 	/* Drive is ready */
 #define	BUSY_STAT	0x80 	/* Drive is busy */
+
+
+
+
+/* Functions declaration */
+int 	data_ready (struct ata_disk *disk);
+int	drive_busy (struct ata_disk *disk);
+u8 	drive_error (struct ata_disk *disk);
+void	ide_detect (void);
+int	probe_controller(struct ata_disk *disk);
+void	select_drive(struct ata_disk *disk);

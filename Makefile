@@ -1,4 +1,4 @@
-C_CODE = main.c
+C_CODE = main.c ide_detect.c ide_helpers.c
 ASM_CODE = 
 CLEAN = ide.bin
 
