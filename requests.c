@@ -28,7 +28,8 @@ void add_request (struct ide_req_t *req) {
 	ide_req = controller->ide_req;
 
 	#ifdef DEBUG_IDE_REQUEST
-		printf_bochs("add_request: ide_req=0x%x req=0x%x\n", (unsigned)(pointer)ide_req, (unsigned)(pointer)req);
+		printf_bochs("add_request: ide_req=0x%x current_req=0x%x req=0x%x\n",
+					(unsigned)(pointer)ide_req, (unsigned)(pointer)controller->current_req, (unsigned)(pointer)req);
 	#endif
 
 	req->prev = NULL;
@@ -79,14 +80,18 @@ void del_current_request (int controller_nb) {
 
 	req = controller->current_req;
 
-	#ifdef DEBUG_IDE_REQUEST
-		printf_bochs("del_request: ide_req=0x%x req=0x%x\n", (unsigned)(pointer)controller->ide_req, (unsigned)(pointer)req);
-	#endif
-
-	if (req == NULL) {	/* (an interrupt with nothing outstanding) */
+	if (!req) {
+		printf_bochs("del_current_request: WARNING: no current_req !!!\n");
+		controller->handler = &unexpected_interrupt;
 		release_lock(&controller->controller_lock);
 		return;
 	}
+
+	#ifdef DEBUG_IDE_REQUEST
+		printf_bochs("del_current_request: ide_req=0x%x current_req=0x%x req=0x%x req->next=0x%x\n",
+		(unsigned)(pointer)controller->ide_req, (unsigned)(pointer)controller->current_req, (unsigned)(pointer)req,
+		(unsigned)(pointer)req->next);
+	#endif
 
 	if (req->next)
 		req->next->prev = req->prev;
@@ -95,6 +100,14 @@ void del_current_request (int controller_nb) {
 		req->prev->next = req->next;
 	else
 		controller->ide_req = req->next;	/* it was the first */
+
+	/* The sender gets the sectors (code 1), or a failure (code 0) */
+	if (req->errors)
+		send_ipc(req->sender, 0, NULL, 0, NULL, 0);
+	else
+		send_ipc(req->sender, 1, req->tmp_buffer, req->nb_sectors * 512, NULL, 0);
+
+	free(req->tmp_buffer);
 
 	free(req);
 
@@ -106,6 +119,8 @@ void del_current_request (int controller_nb) {
 		ide_send_command(req->disk, req->cmd, req->sector, req->nb_sectors);
 	}
 	else {
+		/* (inside the lock, so it can't undo a new request's handler) */
+		controller->handler = &unexpected_interrupt;
 		release_lock(&controller->controller_lock);
 	}
 
@@ -187,10 +202,18 @@ void ide_read (thread_num sender, struct block_request *block_req) {
 	ide_req->buffer		= block_req->buffer;
 	ide_req->sender		= sender;
 	ide_req->errors		= 0;
+	ide_req->nb_done		= 0;
+	/* (the driver reads into its own buffer, and sends it back) */
+	ide_req->tmp_buffer	= malloc(ide_req->nb_sectors * 512);
+	if (!ide_req->tmp_buffer) {
+		free(ide_req);
+		res = -ENOMEM;
+		goto on_error;
+	}
 
 	add_request(ide_req);
 
-	/* (the data isn't read back yet: say it failed, so the sender doesn't wait for ever) */
+	return;
 
 on_error:
 	send_ipc(sender, res, NULL, 0, NULL, 0);

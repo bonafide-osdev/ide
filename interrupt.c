@@ -27,15 +27,42 @@
 
 void CMD_READ_handler (int controller_nb) {
 
-	struct ata_controller_t *controller;
+	u16							data;
+	int							i;
+	u16							*buffer;
+	struct ide_req_t			*req;
+	struct ata_disk			*disk;
+	struct ata_controller_t	*controller;
 
 
 	controller = &ata_controller[controller_nb];
+	req = controller->current_req;
+	if (req == NULL) {	/* (an interrupt with nothing outstanding) */
+		unexpected_interrupt(controller_nb);
+		return;
+	}
+	disk = req->disk;
+	/* (into the driver's own buffer: the sender's is in another address space) */
+	buffer = (u16 *)(req->tmp_buffer + (req->nb_done * 512));
 
-	printf_bochs("CMD_READ_handler: controller=%i (status=0x%x)\n", controller_nb, (unsigned)inportb(controller->io_base + STATUS_REG));
+	/* Test controller status */
 
-	del_current_request(controller_nb);
-
+	if (!drive_error(disk) && data_ready(disk)) {
+		req->nb_done++;
+		for (i = 0 ; i < 256 ; i++) {
+			data = inportw(controller->io_base);
+			memcpy(&buffer[i], &data, sizeof(data));
+		}
+		if (req->nb_sectors == req->nb_done) {
+			del_current_request(controller_nb);
+		}
+	}
+	else {
+		printf_bochs("IDE: CMD_READ_handler: ERROR !!!\n");
+		/* (the request fails, rather than waiting for ever) */
+		req->errors++;
+		del_current_request(controller_nb);
+	}
 }
 
 
@@ -75,12 +102,10 @@ void ide_interrupt_handler (struct ata_controller_t *controller) {
 
 
 	irq = controller->irq;
-	controller->handler(controller->nb);
 
 	while (1) {
 		wait_for_irq(irq);
 		controller->handler(controller->nb);
-		controller->handler = &unexpected_interrupt;
 	}
 
 }

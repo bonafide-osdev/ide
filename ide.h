@@ -31,10 +31,10 @@
 
 /* #define DISK_ATA_DEBUG */
 /* #define DEBUG_IDE_PART */
-#define DEBUG_IDE_READ
-#define DEBUG_IDE_REQUEST
-#define DEBUG_IDE_SEND_COMMAND
-#define DEBUG_IDE_DETECT
+/* #define DEBUG_IDE_READ */
+/* #define DEBUG_IDE_REQUEST */
+/* #define DEBUG_IDE_SEND_COMMAND */
+/* #define DEBUG_IDE_DETECT */
 
 
 
@@ -51,10 +51,6 @@
 
 
 
-#define ATA_COMMANDS_BUFFER	256
-
-
-
 #define MAX_NB_PARTITIONS		10
 #define MAX_IDE_CONTROLLERS	2
 
@@ -63,9 +59,10 @@
 
 
 /* Disk capabilities */
-#define DWORD_IO	1
-#define LBA_28		2
-#define LBA_48		4
+#define DWORD_IO		1
+#define LBA_28			2
+#define LBA_48			4
+#define MULT_SECT		8
 
 
 
@@ -130,8 +127,10 @@ struct ide_req_t {
 	unsigned long long	sector;
 	u32						nb_sectors;
 	char						*buffer;
+	char						*tmp_buffer;
 	thread_num				sender;
 	u32						errors;
+	u32						nb_done;
 	struct ide_req_t		*next;
 	struct ide_req_t		*prev;
 };

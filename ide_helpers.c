@@ -209,10 +209,11 @@ void ide_send_command (struct ata_disk *disk, int cmd, unsigned long long sector
 
 	if ((!drive_busy(disk)) && drive_ready(disk)) {
 
-		if (disk->capabilities & LBA_48) {
+		/* (an LBA48 drive takes LBA28 commands too, for the sectors they reach) */
+		if ((disk->capabilities & LBA_48) && (sector >> 28)) {
 			printf_bochs("ide_send_command: LBA_48 not supported yet\n");
 		}
-		else if (disk->capabilities & LBA_28) {
+		else if (disk->capabilities & (LBA_28 | LBA_48)) {
 			#ifdef DEBUG_IDE_SEND_COMMAND
 				printf_bochs("ide_send_command: using LBA_28 (0x%x 0x%x 0x%x 0x%x)\n",
 								(unsigned)(sector & 0xff), (unsigned)((sector >> 8) & 0xff),
@@ -232,7 +233,6 @@ void ide_send_command (struct ata_disk *disk, int cmd, unsigned long long sector
 
 		#ifdef DEBUG_IDE_SEND_COMMAND
 			printf_bochs("ide_send_command: sending command (status=0x%x)\n", (unsigned)inportb(base + STATUS_REG));
-			dprintf("ide_send_command: sending command\n");
 		#endif
 
 		switch (cmd) {
@@ -246,7 +246,7 @@ void ide_send_command (struct ata_disk *disk, int cmd, unsigned long long sector
 
 
 			default:
-				printf_bochs("ide_send_command: Unknown command %i\n", cmd);
+				printf_bochs("ide_send_command: Unknown command (%i)\n", cmd);
 				break;
 
 		}
