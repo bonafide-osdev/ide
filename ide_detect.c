@@ -3,6 +3,7 @@
 #include "ide.h"
 #include "diag.h"
 #include "malloc.h"
+#include "string.h"
 
 
 
@@ -78,6 +79,13 @@ static void print_ide_info (int command, struct ata_disk *disk, struct drive_id_
 	int  i, old_i, size;
 	char j;
 
+/*	int len;
+	char str[160];*/
+
+/*	len = sprintf(&str[0], "a%i ", 1);
+print("len=%i\n", len);
+	sprintf(&str[len], "b%i\n", 2);
+	print("%s", &str[0]);*/
 
 	print("ata");
 	if (disk->controller == 0)
@@ -123,6 +131,8 @@ static void print_ide_info (int command, struct ata_disk *disk, struct drive_id_
 	/* If it is an ATA device, we suppose it's a hard drive and we give it
 	 * type 2 */
 		print(", DISK drive, ");
+
+		disk->type = 0x02;
 
 		/* Print hard drive size */
 
@@ -176,6 +186,27 @@ static void print_ide_info (int command, struct ata_disk *disk, struct drive_id_
 		 * 5 : CD-ROM or DVD-ROM
 		 * 1 : IDE TAPE
 		 * 0 : IDE FLOPPY (ZIP drive) */
+
+		disk->type = (drive_id->config >> 8) & 0x1f;
+
+		switch (disk->type) {
+			case 0: print(", FLOPPY drive "); break;
+			case 1: print(", TAPE drive "); break;
+			case 5: print(", CD/DVD-ROM drive "); break;
+			default: print(", UNKNOW drive (type=%i) ", disk->type);
+		}
+
+		if (drive_id->buf_size != 0)
+			 print("w/%dk cache ", drive_id->buf_size / 2);
+
+		/* Does it support 32bits I/O ? */
+		if (drive_id->dword_io != 0) {
+			disk->capabilities |= DWORD_IO;
+			print("(32bits)\n");
+		}
+		else
+			print("\n");
+
 	}
 
 }
@@ -337,5 +368,9 @@ void ide_detect (void) {
 	}*/
 
 	detect_drive(&ata_controller[0].master);
+	detect_drive(&ata_controller[0].slave);
+
+	detect_drive(&ata_controller[1].master);
+	detect_drive(&ata_controller[1].slave);
 
 }
