@@ -258,14 +258,12 @@ struct partition_table_entry {	/* 16 bytes */
 
 
 
-
-#pragma pack(push, 1)
+// #pragma push(pack) seems not to work on FreeBSD...
 struct partition_table_t {
 	u8 nop[446];
 	struct partition_table_entry entry[4];
 	u16 magic_word;
-};
-#pragma pack(pop)
+} __attribute__((packed));
 
 
 
