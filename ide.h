@@ -13,6 +13,7 @@
 #include "diag.h"
 #include "uvfs.h"
 #include "block.h"
+#include "errno.h"
 #include "locks.h"
 #include "types.h"
 #include "malloc.h"

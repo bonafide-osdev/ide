@@ -54,6 +54,7 @@ void ide_read (thread_num sender, struct block_request *block_req) {
 	u32					controller, drive, part;
 	u32					res = -1;	/* (anything but 1 is a failure) */
 	struct ata_disk	*disk;
+	struct ide_req_t	*new_req;
 
 
 	#ifdef DEBUG_IDE_READ
@@ -98,9 +99,21 @@ void ide_read (thread_num sender, struct block_request *block_req) {
 
 	/* OK, 'did' is valid, going to initialize 'ide_req' with data from 'block_req' */
 
-	printf_bochs("%u %u\n", (unsigned)disk->partition[part].begin, (unsigned)block_req->sector);
+	new_req = malloc(sizeof(struct ide_req_t));
+	if (!new_req) {
+		printf_bochs("ide_read: not enough memory to allocate 'ide_req'\n");
+		res = -ENOMEM;
+		goto on_error;
+	}
 
-	ide_send_command(disk, CMD_READ, (unsigned long long)disk->partition[part].begin + block_req->sector, block_req->nbsector);
+	new_req->did        = block_req->did;
+	new_req->sector     = disk->partition[part].begin + block_req->sector;
+	new_req->nb_sectors = block_req->nbsector;
+	new_req->buffer     = block_req->buffer;
+	new_req->sender     = sender;
+	new_req->errors     = 0;
+
+	add_request(new_req);
 
 	/* (the data isn't read back yet: say it failed, so the sender doesn't wait for ever) */
 
