@@ -59,7 +59,6 @@ int data_ready (struct ata_disk *disk) {
 		if ((inportb(disk->io_base + STATUS_REG) & (DRQ_STAT |BUSY_STAT)) == DRQ_STAT)
 			return 1;
 /*		i_give_up();*/
-print("0x%x ", inportb(disk->io_base + STATUS_REG));
 	}
 
 	return 0;
