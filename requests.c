@@ -181,8 +181,9 @@ void ide_read (thread_num sender, struct block_request *block_req) {
 	/* (written so that sector + nbsector can't overflow) */
 	if ((block_req->nbsector > disk->partition[part].size) ||
 		(block_req->sector > disk->partition[part].size - block_req->nbsector)) {
-		printf_bochs("ide_read: Invalid request (%u %u %u)\n",
-						(unsigned)block_req->sector, (unsigned)block_req->nbsector, (unsigned)disk->partition[part].size);
+		printf_bochs("ide_read: Invalid request (sector=0x%x%08x nb=%u partition size=%u)\n",
+						(unsigned)(block_req->sector >> 32), (unsigned)(block_req->sector & 0xffffffff),
+						(unsigned)block_req->nbsector, (unsigned)disk->partition[part].size);
 		goto on_error;
 	}
 
