@@ -6,7 +6,7 @@
 
 
 /* Global variables */
-struct ata_disk ata_disks[MAX_IDE_CONTROLLERS][2];
+struct ata_controller_t ata_controller[MAX_IDE_CONTROLLERS];
 
 
 

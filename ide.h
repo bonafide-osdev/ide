@@ -13,6 +13,10 @@
 
 
 
+
+
+
+
 /* Store drive information */
 struct ata_disk {
 	u8		type; 			/* 0xff: No drive
@@ -22,10 +26,8 @@ struct ata_disk {
 									0x01: IDE TAPE
 									0x00: IDE FLOPPY */
 
-	u8		irq;				/* IDE controller IRQ */
 	u8		drive;			/* MASTER = 0xa0, SLAVE = 0xb0 */
-	u8 	controller; 	/* ATA controller on which the drive is */
-	u16	io_base;
+	u16 	controller; 	/* ATA controller on which the drive is */
 
 	/* cyls, heads and sectors are initialized only if drive has type 0x02. */
 	u16	cyls; 			/* Nb of cylinders */
@@ -35,6 +37,19 @@ struct ata_disk {
 	/* lba_sectors is initialized only if drive has type 0x82 */
 	u32	lba_sectors;	/* Total number of sectors */
 	u32 	capabilities;
+};
+
+
+
+
+
+
+/* Strore controller information */
+struct ata_controller_t {
+	u16	io_base;
+	u16	irq;				/* ATA controller IRQ */
+	struct ata_disk master;
+	struct ata_disk slave;
 };
 
 
@@ -251,6 +266,11 @@ struct drive_id_t {
 #define	READY_STAT	0x40 	/* Drive is ready */
 #define	BUSY_STAT	0x80 	/* Drive is busy */
 
+
+
+
+/* Global variables */
+extern struct ata_controller_t ata_controller[MAX_IDE_CONTROLLERS];
 
 
 

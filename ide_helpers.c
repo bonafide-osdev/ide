@@ -12,7 +12,7 @@
  */
 void select_drive (struct ata_disk *disk) {
 
-	outportb(disk->io_base + DRIVE_HEAD_REG, disk->drive);
+	outportb(ata_controller[disk->controller].io_base + DRIVE_HEAD_REG, disk->drive);
 
 }
 
@@ -31,8 +31,10 @@ int drive_busy (struct ata_disk *disk) {
 	int i;
 
 
+	select_drive(disk);
+
 	for (i = 1 ; i <= 70000 ; i++) {
-		if (!(inportb(disk->io_base + STATUS_REG) & BUSY_STAT))
+		if (!(inportb(ata_controller[disk->controller].io_base + STATUS_REG) & BUSY_STAT))
 			return 0;
 /*		i_give_up();*/
 	}
@@ -55,8 +57,10 @@ int data_ready (struct ata_disk *disk) {
 
 	int i;
 
+	select_drive(disk);
+
 	for (i = 1 ; i <= 70000 ; i++) {
-		if ((inportb(disk->io_base + STATUS_REG) & (DRQ_STAT |BUSY_STAT)) == DRQ_STAT)
+		if ((inportb(ata_controller[disk->controller].io_base + STATUS_REG) & (DRQ_STAT |BUSY_STAT)) == DRQ_STAT)
 			return 1;
 /*		i_give_up();*/
 	}
@@ -77,7 +81,9 @@ int data_ready (struct ata_disk *disk) {
  */
 u8 drive_error (struct ata_disk *disk) {
 
-	if (inportb(disk->io_base + STATUS_REG) & ERR_STAT)
+	select_drive(disk);
+
+	if (inportb(ata_controller[disk->controller].io_base + STATUS_REG) & ERR_STAT)
 		return 1;
 	else
 		return 0;

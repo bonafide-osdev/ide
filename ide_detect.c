@@ -5,9 +5,6 @@
 #include "malloc.h"
 
 
-extern struct ata_disk ata_disks[MAX_IDE_CONTROLLERS][2];
-
-
 
 
 
@@ -132,13 +129,13 @@ static void print_ide_info (int command, struct ata_disk *disk, struct drive_id_
 		if (((drive_id->capability & 2) == 2) & lba_capacity_is_ok(drive_id)) {
 			/* Device supports LBA */
 			disk->type = disk->type | 0x80;
-			print("%iMb ", (int)(drive_id->lba_capacity / 2048));
+			print("%iMb", (int)(drive_id->lba_capacity / 2048));
 			disk->lba_sectors = drive_id->lba_capacity;
 
 			if (drive_id->buf_size != 0)
-			 	 print("w/%ik cache ", drive_id->buf_size / 2);
+			 	 print(" w/%ik cache", drive_id->buf_size / 2);
 
-			print("using LBA ");
+			print(" using LBA ");
 		} else {
 			/* Device doesn't support LBA */
 			if (drive_id->cur_cyls == 0) {
@@ -160,7 +157,7 @@ static void print_ide_info (int command, struct ata_disk *disk, struct drive_id_
 			print("%iMb", size);
 
 			if (drive_id->buf_size != 0)
-				 print("w/%ik cache", drive_id->buf_size / 2);
+				 print(" w/%ik cache", drive_id->buf_size / 2);
 
 			print(", CHS=%i/%i/%i ", disk->cyls, disk->heads, disk->sectors);
 
@@ -209,25 +206,25 @@ static void detect_drive (struct ata_disk *disk) {
 
 	if (!drive_busy(disk)) {
 		/* Send 'ATA identify' command */
-		outportb(disk->io_base + CMD_REG, ATA_IDENTIFY);
+		outportb(ata_controller[disk->controller].io_base + CMD_REG, ATA_IDENTIFY);
 		if (!drive_busy(disk)) {
 			if (data_ready(disk) && (!drive_error(disk))) {
 				/* Data is ready, no error. So, let's read some words */
 				tmp = (u16 *)drive_id;
 				for (i = 0 ; i < 256 ; i++) {
-					*tmp = inportw(disk->io_base);
+					*tmp = inportw(ata_controller[disk->controller].io_base);
 					tmp ++;
 				}
 				print_ide_info(ATA_IDENTIFY, disk, drive_id);
 			}
 			else {
 				/* ATA_IDENTIFY didn't work. Try ATAPI_IDENTIFY */
-				outportb(disk->io_base + CMD_REG, ATAPI_IDENTIFY);
+				outportb(ata_controller[disk->controller].io_base + CMD_REG, ATAPI_IDENTIFY);
 				if (!drive_busy(disk)) {
 					if (data_ready(disk) && (!drive_error(disk))) {
 						tmp = (u16 *)drive_id;
 						for (i = 0 ; i < 256 ; i++) {
-							*tmp = inportw(disk->io_base);
+							*tmp = inportw(ata_controller[disk->controller].io_base);
 							tmp ++;
 						}
 						print_ide_info(ATAPI_IDENTIFY, disk, drive_id);
@@ -255,10 +252,11 @@ int probe_controller(struct ata_disk *disk) {
 	u8 res1, res2;
 
 
-	if (disk->io_base == 0) return 0;
+	if (ata_controller[disk->controller].io_base == 0) return 0;
 
 	#ifdef DISK_ATA_DEBUG
-		print("DISK-ATA: Trying to find an IDE controller at 0x%x...  ", disk->io_base);
+		print("DISK-ATA: Trying to find an IDE controller at 0x%x...  ",
+				 ata_controller[disk->controller].io_base);
 	#endif
 
 /*	res1 = inportb(disk->io_base + NRSECT_REG);
@@ -267,8 +265,8 @@ int probe_controller(struct ata_disk *disk) {
 /*	print("\nres1=0x%x, res2=0x%x    0x%x   0x%x\n", res1, res2, inportb(0x1f2),
 inportb(0x1f3));*/
 
-	outportb(disk->io_base + NRSECT_REG, 0x55);
-	outportb(disk->io_base + SECTOR_REG, 0xaa);
+	outportb(ata_controller[disk->controller].io_base + NRSECT_REG, 0x55);
+	outportb(ata_controller[disk->controller].io_base + SECTOR_REG, 0xaa);
 
 	__asm__ volatile("nop\n\t"
 				"nop\n\t"
@@ -277,8 +275,8 @@ inportb(0x1f3));*/
 				"nop\n\t"
 				"nop\n\t");
 
-	res1 = inportb(disk->io_base + NRSECT_REG);
-	res2 = inportb(disk->io_base + SECTOR_REG);
+	res1 = inportb(ata_controller[disk->controller].io_base + NRSECT_REG);
+	res2 = inportb(ata_controller[disk->controller].io_base + SECTOR_REG);
 
 /*	print("res1=0x%x, res2=0x%x\n", res1, res2);*/
 
@@ -301,37 +299,35 @@ void ide_detect (void) {
 
 	/* We first initialize the 'ata_disks' array with default values*/
 
+	ata_controller[0].io_base					= 0x1f0;
+	ata_controller[0].irq						= 14;
+	ata_controller[1].io_base					= 0x170;
+	ata_controller[1].irq						= 15;
+
+
 	/* Primary controller master init */
-	ata_disks[0][MASTER].type				= 0xff;
-	ata_disks[0][MASTER].controller		= 00;
-	ata_disks[0][MASTER].drive 			= 0xa0;
-	ata_disks[0][MASTER].io_base			= 0x1f0;
-	ata_disks[0][MASTER].irq				= 14;
-	ata_disks[0][MASTER].capabilities	= 0;
+	ata_controller[0].master.type				= 0xff;
+	ata_controller[0].master.controller		= 00;
+	ata_controller[0].master.drive 			= 0xa0;
+	ata_controller[0].master.capabilities	= 0;
 
 	/* Primary controller slave init */
-	ata_disks[0][SLAVE].type			= 0xff;
-	ata_disks[0][SLAVE].controller	= 00;
-	ata_disks[0][SLAVE].drive 			= 0xb0;
-	ata_disks[0][SLAVE].io_base		= 0x1f0;
-	ata_disks[0][SLAVE].irq 			= 14;
-	ata_disks[0][SLAVE].capabilities	= 0;
+	ata_controller[0].slave.type				= 0xff;
+	ata_controller[0].slave.controller		= 00;
+	ata_controller[0].slave.drive 			= 0xb0;
+	ata_controller[0].slave.capabilities	= 0;
 
 	/* Secondary controller master init */
-	ata_disks[1][MASTER].type				= 0xff;
-	ata_disks[1][MASTER].controller		= 01;
-	ata_disks[1][MASTER].drive 			= 0xa0;
-	ata_disks[1][MASTER].io_base			= 0x170;
-	ata_disks[1][MASTER].irq				= 15;
-	ata_disks[1][MASTER].capabilities	= 0;
+	ata_controller[1].master.type				= 0xff;
+	ata_controller[1].master.controller		= 01;
+	ata_controller[1].master.drive 			= 0xa0;
+	ata_controller[1].master.capabilities 	= 0;
 
 	/* Secondary controller slave init */
-	ata_disks[1][SLAVE].type			= 0xff;
-	ata_disks[1][SLAVE].controller	= 01;
-	ata_disks[1][SLAVE].drive 			= 0xb0;
-	ata_disks[1][SLAVE].io_base		= 0x170;
-	ata_disks[1][SLAVE].irq 			= 15;
-	ata_disks[1][SLAVE].capabilities	= 0;
+	ata_controller[1].slave.type				= 0xff;
+	ata_controller[1].slave.controller		= 01;
+	ata_controller[1].slave.drive 			= 0xb0;
+	ata_controller[1].slave.capabilities	= 0;
 
 /*	for (i = 0 ; i < MAX_IDE_CONTROLLERS ; i++) {
 		if (probe_controller(&ata_disks[i][MASTER]))
@@ -340,6 +336,6 @@ void ide_detect (void) {
 			print("\n");
 	}*/
 
-	detect_drive(&ata_disks[0][MASTER]);
+	detect_drive(&ata_controller[0].master);
 
 }
