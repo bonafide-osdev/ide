@@ -106,7 +106,7 @@ static void print_info (struct ata_disk *disk, struct drive_id_t *drive_id) {
 
 	dprintf("\n");
 
-	#ifdef DISK_ATA_DEBUG
+	#ifdef DEBUG_IDE_DETECT
 		dprintf("ATA-DEBUG: max_mulsect=%i (capacity=%u)\n", drive_id->max_mulsect, (unsigned)disk->capacity);
 	#endif
 
@@ -607,7 +607,7 @@ static void detect_drive (struct ata_disk *disk) {
 					}
 				}
 				else {
-					#ifdef DISK_ATA_DEBUG
+					#ifdef DEBUG_IDE_DETECT
 						dprintf("ATA-DEBUG: drive is still busy !!!\n");
 					#endif
 				}
@@ -646,7 +646,7 @@ int probe_controller(struct ata_controller_t *controller) {
 
 	if (controller->io_base == 0) return 0;
 
-	#ifdef DISK_ATA_DEBUG
+	#ifdef DEBUG_IDE_DETECT
 		printf_bochs("DISK-ATA: Trying to find an IDE controller at 0x%x...\n",
 						(unsigned)controller->io_base);
 	#endif
@@ -699,6 +699,7 @@ void ide_detect (void) {
 	for (i = 0 ; i < MAX_IDE_CONTROLLERS ; i++) {
 		ata_controller[i].nb      = i;
 		ata_controller[i].io_base = 0;
+		ata_controller[i].controller_lock = initial_lock;
 	}
 
 	/* Standard IDE controllers */
@@ -754,20 +755,20 @@ void ide_detect (void) {
 			printf("\n");
 	}*/
 
-	#ifdef DISK_ATA_DEBUG
+	#ifdef DEBUG_IDE_DETECT
 		printf_bochs("ATA-DEBUG: Searching for drives on ata0-0\n");
 	#endif
 	detect_drive(&ata_controller[0].drive[MASTER]);
-	#ifdef DISK_ATA_DEBUG
+	#ifdef DEBUG_IDE_DETECT
 		printf_bochs("ATA-DEBUG: Searching for drives on ata0-1\n");
 	#endif
 	detect_drive(&ata_controller[0].drive[SLAVE]);
 
-	#ifdef DISK_ATA_DEBUG
+	#ifdef DEBUG_IDE_DETECT
 		printf_bochs("ATA-DEBUG: Searching for drives on ata1-0\n");
 	#endif
 	detect_drive(&ata_controller[1].drive[MASTER]);
-	#ifdef DISK_ATA_DEBUG
+	#ifdef DEBUG_IDE_DETECT
 		printf_bochs("ATA-DEBUG: Searching for drives on ata1-1\n");
 	#endif
 	detect_drive(&ata_controller[1].drive[SLAVE]);

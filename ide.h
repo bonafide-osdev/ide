@@ -29,10 +29,12 @@
 
 
 
-#define DISK_ATA_DEBUG	1
-/* #define DEBUG_IDE_PART	1 */
+/* #define DISK_ATA_DEBUG */
+/* #define DEBUG_IDE_PART */
 #define DEBUG_IDE_READ
+#define DEBUG_IDE_REQUEST
 #define DEBUG_IDE_SEND_COMMAND
+#define DEBUG_IDE_DETECT
 
 
 
@@ -122,6 +124,23 @@ struct ata_disk {
 
 
 
+struct ide_req_t {
+	struct ata_disk		*disk;
+	u32						cmd;
+	unsigned long long	sector;
+	u32						nb_sectors;
+	char						*buffer;
+	thread_num				sender;
+	u32						errors;
+	struct ide_req_t		*next;
+	struct ide_req_t		*prev;
+};
+
+
+
+
+
+
 /* Strore controller information */
 struct ata_controller_t {
 	u16						io_base;			/* I/O base register */
@@ -130,23 +149,10 @@ struct ata_controller_t {
 	u8							install_interrupt_handler;
 	u16						nb;				/* To know controller number (0, 1, ...) */
 	interrupt_handler_t	*handler;
+	lock						controller_lock;
+	struct ide_req_t		*ide_req;		/* List with pending requests */
+	struct ide_req_t		*current_req;
 	struct ata_disk		drive[2];
-};
-
-
-
-
-
-
-struct ide_req_t {
-	u32						did;
-	unsigned long long	sector;
-	u32						nb_sectors;
-	char						*buffer;
-	thread_num				sender;
-	u32						errors;
-	struct ide_req_t		*next;
-	struct ide_req_t		*prev;
 };
 
 
@@ -406,14 +412,14 @@ extern thread_num ata_main_thread;
 extern thread_num vfs;
 extern lock ide_lock;
 
-/* Requests waiting for the drives (not used yet) */
-extern lock ide_req_lock;
-extern struct ide_req_t *ide_req;
-
 
 
 /* Functions declaration */
+
+void	CMD_READ_handler (int controller_nb);
+
 u32	data_ready (struct ata_disk *disk);
+void	del_current_request (int controller_nb);
 u32	drive_busy (struct ata_disk *disk);
 u32	drive_ready (struct ata_disk *disk);
 u8		drive_error (struct ata_disk *disk);
@@ -422,7 +428,6 @@ void	ide_detect (void);
 int	probe_controller(struct ata_controller_t *controller);
 void	ide_interrupt_handler (struct ata_controller_t *controller);
 void	add_request (struct ide_req_t *req);
-void	del_request (struct ide_req_t *req);
 void	ide_read (thread_num sender, struct block_request *block_req);
 void	ide_send_command (struct ata_disk *disk, int cmd, unsigned long long sector, int nrsectors);
 void	ide_wait (void);

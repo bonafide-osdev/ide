@@ -23,6 +23,26 @@
 
 
 
+
+
+void CMD_READ_handler (int controller_nb) {
+
+	struct ata_controller_t *controller;
+
+
+	controller = &ata_controller[controller_nb];
+
+	printf_bochs("CMD_READ_handler: controller=%i (status=0x%x)\n", controller_nb, (unsigned)inportb(controller->io_base + STATUS_REG));
+
+	del_current_request(controller_nb);
+
+}
+
+
+
+
+
+
 void unexpected_interrupt (int controller_nb) {
 
 	struct ata_controller_t *controller;

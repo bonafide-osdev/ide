@@ -194,12 +194,16 @@ void hd_log_to_chs (struct ata_disk *disk, int log, struct chs_t *chs) {
  */
 void ide_send_command (struct ata_disk *disk, int cmd, unsigned long long sector, int nrsectors) {
 
-	u16	base = ata_controller[disk->controller].io_base;
+	u16							base = ata_controller[disk->controller].io_base;
+	struct ata_controller_t	*controller;
 
 
 	#ifdef DEBUG_IDE_SEND_COMMAND
-		printf_bochs("ide_send_command: cmd=%i, sector=0x%x, nrsectors=%i\n", cmd, (unsigned)sector, nrsectors);
+		printf_bochs("ide_send_command: cmd=%i, sector=0x%x%08x nrsectors=%i\n",
+						cmd, (unsigned)(sector >> 32), (unsigned)(sector & 0xffffffff), nrsectors);
 	#endif
+
+	controller = &ata_controller[disk->controller];
 
 	select_drive(disk);
 
@@ -234,6 +238,9 @@ void ide_send_command (struct ata_disk *disk, int cmd, unsigned long long sector
 		switch (cmd) {
 
 			case CMD_READ:
+				grab_lock(&controller->controller_lock);
+				controller->handler = &CMD_READ_handler;
+				release_lock(&controller->controller_lock);
 				outportb(base + CMD_REG, WIN_READ);
 				break;
 

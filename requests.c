@@ -13,9 +13,47 @@
 /*
  * add_request
  *
+ * Add an IDE request in 'ide_req' (Easy to guess)   :)
+ *
+ * FIXME: Requests are always added at the begining of the 'ide_req' list !!!
  */
 void add_request (struct ide_req_t *req) {
-	(void)req;	/* (not written yet) */
+
+	struct ata_controller_t	*controller = &ata_controller[req->disk->controller];
+	struct ide_req_t			*ide_req;
+
+
+	grab_lock(&controller->controller_lock);
+
+	ide_req = controller->ide_req;
+
+	#ifdef DEBUG_IDE_REQUEST
+		printf_bochs("add_request: ide_req=0x%x req=0x%x\n", (unsigned)(pointer)ide_req, (unsigned)(pointer)req);
+	#endif
+
+	req->prev = NULL;
+
+	if (!ide_req) {
+		req->next = NULL;
+	}
+	else {
+		req->next = ide_req;
+		ide_req->prev = req;
+	}
+
+	/* (svn only set its local copy, so the list never held anything) */
+	controller->ide_req = req;
+
+	/* If there is no current request, we launch one */
+	if (!controller->current_req) {
+		controller->current_req = req;
+		release_lock(&controller->controller_lock);
+		ide_send_command(req->disk, req->cmd, req->sector, req->nb_sectors);
+	}
+	else {
+		release_lock(&controller->controller_lock);
+	}
+
 }
 
 
@@ -28,11 +66,49 @@ void add_request (struct ide_req_t *req) {
 
 
 /*
- * del_request
+ * del_current_request
  *
  */
-void del_request (struct ide_req_t *req) {
-	(void)req;	/* (not written yet) */
+void del_current_request (int controller_nb) {
+
+	struct ata_controller_t	*controller = &ata_controller[controller_nb];
+	struct ide_req_t			*req;
+
+
+	grab_lock(&controller->controller_lock);
+
+	req = controller->current_req;
+
+	#ifdef DEBUG_IDE_REQUEST
+		printf_bochs("del_request: ide_req=0x%x req=0x%x\n", (unsigned)(pointer)controller->ide_req, (unsigned)(pointer)req);
+	#endif
+
+	if (req == NULL) {	/* (an interrupt with nothing outstanding) */
+		release_lock(&controller->controller_lock);
+		return;
+	}
+
+	if (req->next)
+		req->next->prev = req->prev;
+
+	if (req->prev)
+		req->prev->next = req->next;
+	else
+		controller->ide_req = req->next;	/* it was the first */
+
+	free(req);
+
+	/* Pending requests ? (svn left current_req pointing at the freed request) */
+	controller->current_req = controller->ide_req;
+	if (controller->current_req) {
+		req = controller->current_req;
+		release_lock(&controller->controller_lock);
+		ide_send_command(req->disk, req->cmd, req->sector, req->nb_sectors);
+	}
+	else {
+		release_lock(&controller->controller_lock);
+	}
+
 }
 
 
@@ -54,16 +130,14 @@ void ide_read (thread_num sender, struct block_request *block_req) {
 	u32					controller, drive, part;
 	u32					res = -1;	/* (anything but 1 is a failure) */
 	struct ata_disk	*disk;
-	struct ide_req_t	*new_req;
+	struct ide_req_t	*ide_req;
 
 
 	#ifdef DEBUG_IDE_READ
-		printf_bochs("ide_read(): sender=0x%x:0x%x request: 0x%x %u %u\n",
+		printf_bochs("ide_read(): sender=0x%x:0x%x request: did=0x%x 0x%x%08x nr=%u\n",
 						(unsigned)sender.pid, (unsigned)sender.tid, (unsigned)block_req->did,
-						(unsigned)block_req->sector, (unsigned)block_req->nbsector);
-		dprintf("ide_read(): sender=0x%x:0x%x request: 0x%x %u %u\n",
-						(unsigned)sender.pid, (unsigned)sender.tid, (unsigned)block_req->did,
-						(unsigned)block_req->sector, (unsigned)block_req->nbsector);
+						(unsigned)(block_req->sector >> 32), (unsigned)(block_req->sector & 0xffffffff),
+						(unsigned)block_req->nbsector);
 	#endif
 
 	/* Check sender ??? */
@@ -99,21 +173,22 @@ void ide_read (thread_num sender, struct block_request *block_req) {
 
 	/* OK, 'did' is valid, going to initialize 'ide_req' with data from 'block_req' */
 
-	new_req = malloc(sizeof(struct ide_req_t));
-	if (!new_req) {
+	ide_req = malloc(sizeof(struct ide_req_t));
+	if (!ide_req) {
 		printf_bochs("ide_read: not enough memory to allocate 'ide_req'\n");
 		res = -ENOMEM;
 		goto on_error;
 	}
 
-	new_req->did        = block_req->did;
-	new_req->sector     = disk->partition[part].begin + block_req->sector;
-	new_req->nb_sectors = block_req->nbsector;
-	new_req->buffer     = block_req->buffer;
-	new_req->sender     = sender;
-	new_req->errors     = 0;
+	ide_req->disk			= disk;
+	ide_req->cmd			= CMD_READ;
+	ide_req->sector		= disk->partition[part].begin + block_req->sector;
+	ide_req->nb_sectors	= block_req->nbsector;
+	ide_req->buffer		= block_req->buffer;
+	ide_req->sender		= sender;
+	ide_req->errors		= 0;
 
-	add_request(new_req);
+	add_request(ide_req);
 
 	/* (the data isn't read back yet: say it failed, so the sender doesn't wait for ever) */
 
