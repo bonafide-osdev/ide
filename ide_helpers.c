@@ -5,6 +5,25 @@
 
 
 
+
+/*
+ * ide_wait
+ *
+ */
+static void ide_wait (void) {
+	__asm__ volatile("nop\n\t"
+				"nop\n\t"
+				"nop\n\t"
+				"nop\n\t"
+				"nop\n\t"
+				"nop\n\t");
+}
+
+
+
+
+
+
 /*
  * select_drive
  *
@@ -13,6 +32,8 @@
 void select_drive (struct ata_disk *disk) {
 
 	outportb(ata_controller[disk->controller].io_base + DRIVE_HEAD_REG, disk->drive);
+
+	ide_wait();
 
 }
 
