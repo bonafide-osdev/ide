@@ -258,12 +258,24 @@ struct partition_table_entry {	/* 16 bytes */
 
 
 
+
 // #pragma push(pack) seems not to work on FreeBSD...
 struct partition_table_t {
 	u8 nop[446];
 	struct partition_table_entry entry[4];
 	u16 magic_word;
 } __attribute__((packed));
+
+
+
+
+struct chs_t {
+	u16 cylinder;
+	u8  head;
+	u8  sector;
+};
+
+
 
 
 
@@ -314,6 +326,7 @@ extern struct ata_controller_t ata_controller[MAX_IDE_CONTROLLERS];
 int 	data_ready (struct ata_disk *disk);
 int	drive_busy (struct ata_disk *disk);
 u8 	drive_error (struct ata_disk *disk);
+void  hd_log_to_chs (struct ata_disk *disk, int log, struct chs_t *chs);
 void	ide_detect (void);
 int	probe_controller(struct ata_disk *disk);
 void  ide_wait (void);

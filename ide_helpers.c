@@ -110,3 +110,35 @@ u8 drive_error (struct ata_disk *disk) {
 		return 0;
 
 }
+
+
+
+
+
+
+/*
+ * hd_log_to_chs
+ *
+ * Converts a logical sector number into a cylinder/head/sector triplet
+ * This is only used for hard drives that doesn't know about LBA
+ *
+ * INPUT:   - disk : IDE hard disk drive
+ *          - log  : logical sector to convert
+ *          - chs  : where the result will be stored
+ *
+ */
+void hd_log_to_chs (struct ata_disk *disk, int log, struct chs_t *chs) {
+
+	u32 tmp;
+
+
+	tmp = disk->sectors * disk->heads;
+
+	chs->cylinder = log / tmp;
+
+	tmp = log / disk->sectors;
+
+	chs->head   = tmp % disk->heads;
+	chs->sector = 1 + (log % disk->sectors);
+
+}
