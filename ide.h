@@ -30,6 +30,7 @@
 #define DISK_ATA_DEBUG	1
 /* #define DEBUG_IDE_PART	1 */
 #define DEBUG_IDE_READ
+#define DEBUG_IDE_SEND_COMMAND
 
 
 
@@ -62,6 +63,12 @@
 #define LBA_28		2
 #define LBA_48		4
 
+
+
+
+/* 'cmd' parameter for ide_send_command */
+#define CMD_READ	0
+#define CMD_WRITE	1
 
 
 
@@ -116,9 +123,10 @@ struct ata_disk {
 /* Strore controller information */
 struct ata_controller_t {
 	u16						io_base;			/* I/O base register */
+	u16						io_base2;		/* Alternate status register */
 	u8							irq;				/* ATA controller IRQ */
 	u8							install_interrupt_handler;
-	u32						nb;				/* To know controller number (0, 1, ...) */
+	u16						nb;				/* To know controller number (0, 1, ...) */
 	interrupt_handler_t	*handler;
 	struct ata_disk		drive[2];
 };
@@ -385,13 +393,14 @@ extern lock ide_lock;
 /* Functions declaration */
 u32	data_ready (struct ata_disk *disk);
 u32	drive_busy (struct ata_disk *disk);
+u32	drive_ready (struct ata_disk *disk);
 u8		drive_error (struct ata_disk *disk);
 void	hd_log_to_chs (struct ata_disk *disk, int log, struct chs_t *chs);
 void	ide_detect (void);
-int	probe_controller(struct ata_disk *disk);
+int	probe_controller(struct ata_controller_t *controller);
 void	ide_interrupt_handler (struct ata_controller_t *controller);
 void	ide_read (thread_num sender, struct block_request	*request);
-void	ide_send_command (struct ata_disk *disk, int sector, int nrsectors);
+void	ide_send_command (struct ata_disk *disk, int cmd, int sector, int nrsectors);
 void	ide_wait (void);
 void	ide_write (thread_num sender, struct block_request	*request);
 void	select_drive(struct ata_disk *disk);

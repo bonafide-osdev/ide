@@ -26,6 +26,9 @@ void ide_read (thread_num sender, struct block_request *request) {
 		printf_bochs("ide_read(): sender=0x%x:0x%x request: 0x%x %u %u\n",
 						(unsigned)sender.pid, (unsigned)sender.tid, (unsigned)request->did,
 						(unsigned)request->sector, (unsigned)request->nbsector);
+		dprintf("ide_read(): sender=0x%x:0x%x request: 0x%x %u %u\n",
+						(unsigned)sender.pid, (unsigned)sender.tid, (unsigned)request->did,
+						(unsigned)request->sector, (unsigned)request->nbsector);
 	#endif
 
 	/* Check sender ??? */
@@ -51,8 +54,9 @@ void ide_read (thread_num sender, struct block_request *request) {
 		goto on_error;
 	}
 
-	ide_send_command(disk, disk->partition[part].begin + request->sector, request->nbsector);
+	ide_send_command(disk, CMD_READ, disk->partition[part].begin + request->sector, request->nbsector);
 
+	/* (the data isn't read back yet: say it failed, so the sender doesn't wait for ever) */
 
 on_error:
 	send_ipc(sender, res, NULL, 0, NULL, 0);

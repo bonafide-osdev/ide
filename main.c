@@ -58,11 +58,19 @@ void entry(void) {
 		if (ata_controller[i].install_interrupt_handler) {
 			dprintf("ata%i: base=0x%x, IRQ=%i\n", (int)i, (unsigned)ata_controller[i].io_base, (int)ata_controller[i].irq);
 
+			#ifdef DISK_ATA_DEBUG
+				printf_bochs("Creating thread for ata%u: base=0x%x, IRQ=%u\n", (unsigned)i, (unsigned)ata_controller[i].io_base, (unsigned)ata_controller[i].irq);
+			#endif
+			create_thread(ide_interrupt_handler, 1024, "p", &ata_controller[i]);
+
 			/* Going to register the partitions on this controller */
 			for (j = 0 ; j < MAX_NB_PARTITIONS ; j++) {
 				if (ata_controller[i].drive[MASTER].partition[j].type) {
 					req.did = ((i & 0xff) << 16 ) | (j & 0xff);
-					printf_bochs("Going to register ata%u-0:part%u (did=0x%x)\n", (unsigned)i, (unsigned)j, (unsigned)req.did);
+					#ifdef DISK_ATA_DEBUG
+						printf_bochs("Registering ata%u-0:part%u (did=0x%x)\n", (unsigned)i, (unsigned)j, (unsigned)req.did);
+						dprintf("Registering ata%u-0:part%u (did=0x%x)\n", (unsigned)i, (unsigned)j, (unsigned)req.did);
+					#endif
 					send_ipc(vfs, CODE_vfs_add_drive, &req, sizeof(drivereg_request), NULL, 0);
 					send_ipc(vfs, CODE_vfs_detect_fs, &req.did, sizeof(req.did), NULL, 0);
 				}
@@ -72,16 +80,13 @@ void entry(void) {
 			for (j = 0 ; j < MAX_NB_PARTITIONS ; j++) {
 				if (ata_controller[i].drive[SLAVE].partition[j].type) {
 					req.did = ((i & 0xff) << 16 ) | ((u8)1 << 8) | (j & 0xff);
-					printf_bochs("Registering ata%u-1:part%u (did=0x%x)\n", (unsigned)i, (unsigned)j, (unsigned)req.did);
+					#ifdef DISK_ATA_DEBUG
+						printf_bochs("Registering ata%u-1:part%u (did=0x%x)\n", (unsigned)i, (unsigned)j, (unsigned)req.did);
+					#endif
 					send_ipc(vfs, CODE_vfs_add_drive, &req, sizeof(drivereg_request), NULL, 0);
 					send_ipc(vfs, CODE_vfs_detect_fs, &req.did, sizeof(req.did), NULL, 0);
 				}
 			}
-
-			#ifdef DISK_ATA_DEBUG
-				printf_bochs("Creating thread for ata%u: base=0x%x, IRQ=%u\n", (unsigned)i, (unsigned)ata_controller[i].io_base, (unsigned)ata_controller[i].irq);
-			#endif
-			create_thread(ide_interrupt_handler, 1024, "p", &ata_controller[i]);
 		}
 	}
 

@@ -639,16 +639,16 @@ static void detect_drive (struct ata_disk *disk) {
  * Returns 1 if the controller answers, else 0
  *
  */
-int probe_controller(struct ata_disk *disk) {
+int probe_controller(struct ata_controller_t *controller) {
 
 	u8 res1, res2;
 
 
-	if (ata_controller[disk->controller].io_base == 0) return 0;
+	if (controller->io_base == 0) return 0;
 
 	#ifdef DISK_ATA_DEBUG
-		printf_bochs("DISK-ATA: Trying to find an IDE controller at 0x%x...  ",
-						(unsigned)ata_controller[disk->controller].io_base);
+		printf_bochs("DISK-ATA: Trying to find an IDE controller at 0x%x...\n",
+						(unsigned)controller->io_base);
 	#endif
 
 /*	res1 = inportb(disk->io_base + NRSECT_REG);
@@ -657,15 +657,15 @@ int probe_controller(struct ata_disk *disk) {
 /*	printf("\nres1=0x%x, res2=0x%x    0x%x   0x%x\n", res1, res2, inportb(0x1f2),
 inportb(0x1f3));*/
 
-	outportb(ata_controller[disk->controller].io_base + NRSECT_REG, 0x55);
-	outportb(ata_controller[disk->controller].io_base + SECTOR_REG, 0xaa);
+	outportb(controller->io_base + NRSECT_REG, 0x55);
+	outportb(controller->io_base + SECTOR_REG, 0xaa);
 
 	ide_wait();
 
-	res1 = inportb(ata_controller[disk->controller].io_base + NRSECT_REG);
-	res2 = inportb(ata_controller[disk->controller].io_base + SECTOR_REG);
+	res1 = inportb(controller->io_base + NRSECT_REG);
+	res2 = inportb(controller->io_base + SECTOR_REG);
 
-/*	printf("res1=0x%x, res2=0x%x\n", res1, res2);*/
+	printf("res1=0x%x, res2=0x%x\n", (unsigned)res1, (unsigned)res2);
 
 	if ((res1 == 0x55) && (res2 == 0xaa))
 		return 1;
@@ -696,13 +696,18 @@ void ide_detect (void) {
 	for (i = 0 ; i < MAX_IDE_CONTROLLERS ; i++)
 		memset(&ata_controller[i], 0, sizeof(struct ata_controller_t));
 
-	for (i = 0 ; i < MAX_IDE_CONTROLLERS ; i++)
-		ata_controller[i].nb = i;
+	for (i = 0 ; i < MAX_IDE_CONTROLLERS ; i++) {
+		ata_controller[i].nb      = i;
+		ata_controller[i].io_base = 0;
+	}
 
+	/* Standard IDE controllers */
 	ata_controller[0].io_base					= 0x1f0;
+	ata_controller[0].io_base2					= 0x3f6;
 	ata_controller[0].irq						= 14;
 	ata_controller[0].handler					= &unexpected_interrupt;
 	ata_controller[1].io_base					= 0x170;
+	ata_controller[1].io_base2					= 0x376;
 	ata_controller[1].irq						= 15;
 	ata_controller[1].handler					= &unexpected_interrupt;
 
@@ -731,8 +736,19 @@ void ide_detect (void) {
 	ata_controller[1].drive[SLAVE].drive			= 0xb0;
 	ata_controller[1].drive[SLAVE].capabilities	= 0;
 
+	/* Disable interrupts for all controllers */
+	for (i = 0 ; i < MAX_IDE_CONTROLLERS ; i++) {
+		if (ata_controller[i].io_base2) {
+			select_drive(&ata_controller[i].drive[0]);
+			outportb(ata_controller[i].io_base2, 2);
+			select_drive(&ata_controller[i].drive[1]);
+			outportb(ata_controller[i].io_base2, 2);
+		}
+	}
+
 /*	for (i = 0 ; i < MAX_IDE_CONTROLLERS ; i++) {
-		if (probe_controller(&ata_disks[i][MASTER]))
+	printf("Probing ata%i...", i);
+		if (probe_controller(&ata_controller[i]))
 			printf("OK\n");
 		else
 			printf("\n");
@@ -756,4 +772,13 @@ void ide_detect (void) {
 	#endif
 	detect_drive(&ata_controller[1].drive[SLAVE]);
 
+	/* Enable interrupts for all controllers */
+	for (i = 0 ; i < MAX_IDE_CONTROLLERS ; i++) {
+		if (ata_controller[i].io_base2) {
+			select_drive(&ata_controller[i].drive[0]);
+			outportb(ata_controller[i].io_base2, 0);
+			select_drive(&ata_controller[i].drive[1]);
+			outportb(ata_controller[i].io_base2, 0);
+		}
+	}
 }
