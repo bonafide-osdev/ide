@@ -1,5 +1,5 @@
 /*
- * drivers/ide/read_write.c	Version 0.0		Mar 12, 2005
+ * drivers/ide/requests.c	Version 0.0		Mar 12, 2005
  *
  * Written by Gregory 'GaLi' Cavelier
  *
@@ -54,7 +54,17 @@ void ide_read (thread_num sender, struct block_request *request) {
 		goto on_error;
 	}
 
-	ide_send_command(disk, CMD_READ, disk->partition[part].begin + request->sector, request->nbsector);
+	/* (written so that sector + nbsector can't overflow) */
+	if ((request->nbsector > disk->partition[part].size) ||
+		(request->sector > disk->partition[part].size - request->nbsector)) {
+		printf_bochs("ide_read: Invalid request (%u %u %u)\n",
+						(unsigned)request->sector, (unsigned)request->nbsector, (unsigned)disk->partition[part].size);
+		goto on_error;
+	}
+
+	printf_bochs("%u %u\n", (unsigned)disk->partition[part].begin, (unsigned)request->sector);
+
+	ide_send_command(disk, CMD_READ, (unsigned long long)disk->partition[part].begin + request->sector, request->nbsector);
 
 	/* (the data isn't read back yet: say it failed, so the sender doesn't wait for ever) */
 

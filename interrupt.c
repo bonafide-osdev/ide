@@ -30,13 +30,13 @@ void unexpected_interrupt (int controller_nb) {
 
 	controller = &ata_controller[controller_nb];
 
-	dprintf("\nUnexpected IRQ %i from controller ata%i", (int)controller->irq, (int)controller->nb);
-	dprintf(" STATUS_REQ=0x%x ERR_REG=0x%x\n",
-			(unsigned)inportb(controller->io_base + STATUS_REG), (unsigned)inportb(controller->io_base + ERR_REG));
+	dprintf("\nUnexpected IRQ %i from controller ata%i STATUS_REQ=0x%x ERR_REG=0x%x\n",
+				(int)controller->irq, (int)controller->nb,
+				(unsigned)inportb(controller->io_base + STATUS_REG), (unsigned)inportb(controller->io_base + ERR_REG));
 
-	printf_bochs("\nUnexpected IRQ %i from controller ata%i", (int)controller->irq, (int)controller->nb);
-	printf_bochs(" STATUS_REQ=0x%x ERR_REG=0x%x\n",
-			(unsigned)inportb(controller->io_base + STATUS_REG), (unsigned)inportb(controller->io_base + ERR_REG));
+	printf_bochs("\nUnexpected IRQ %i from controller ata%i STATUS_REQ=0x%x ERR_REG=0x%x\n",
+				(int)controller->irq, (int)controller->nb,
+				(unsigned)inportb(controller->io_base + STATUS_REG), (unsigned)inportb(controller->io_base + ERR_REG));
 
 }
 

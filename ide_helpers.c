@@ -192,7 +192,7 @@ void hd_log_to_chs (struct ata_disk *disk, int log, struct chs_t *chs) {
  * ide_send_command
  *
  */
-void ide_send_command (struct ata_disk *disk, int cmd, int sector, int nrsectors) {
+void ide_send_command (struct ata_disk *disk, int cmd, unsigned long long sector, int nrsectors) {
 
 	u16	base = ata_controller[disk->controller].io_base;
 

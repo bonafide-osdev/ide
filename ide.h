@@ -14,6 +14,7 @@
 #include "uvfs.h"
 #include "block.h"
 #include "locks.h"
+#include "types.h"
 #include "malloc.h"
 #include "string.h"
 #include "threads.h"
@@ -129,6 +130,21 @@ struct ata_controller_t {
 	u16						nb;				/* To know controller number (0, 1, ...) */
 	interrupt_handler_t	*handler;
 	struct ata_disk		drive[2];
+};
+
+
+
+
+
+
+struct ide_req_t {
+	u32						did;
+	unsigned long long	sector;
+	u32						nb_sectors;
+	thread_num				sender;
+	u32						errors;
+	struct ide_req_t		*next;
+	struct ide_req_t		*prev;
 };
 
 
@@ -388,6 +404,10 @@ extern thread_num ata_main_thread;
 extern thread_num vfs;
 extern lock ide_lock;
 
+/* Requests waiting for the drives (not used yet) */
+extern lock ide_req_lock;
+extern struct ide_req_t *ide_req;
+
 
 
 /* Functions declaration */
@@ -400,7 +420,7 @@ void	ide_detect (void);
 int	probe_controller(struct ata_controller_t *controller);
 void	ide_interrupt_handler (struct ata_controller_t *controller);
 void	ide_read (thread_num sender, struct block_request	*request);
-void	ide_send_command (struct ata_disk *disk, int cmd, int sector, int nrsectors);
+void	ide_send_command (struct ata_disk *disk, int cmd, unsigned long long sector, int nrsectors);
 void	ide_wait (void);
 void	ide_write (thread_num sender, struct block_request	*request);
 void	select_drive(struct ata_disk *disk);
