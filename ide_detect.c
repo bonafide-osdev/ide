@@ -31,7 +31,7 @@ static void extended_part (struct ata_disk *disk, int begin) {
 
 	tmp = malloc(512);
 	if (tmp == NULL) {
-		print("Not enough memory\n");
+		printf("Not enough memory\n");
 		return;
 	}
 
@@ -62,7 +62,7 @@ static void extended_part (struct ata_disk *disk, int begin) {
 		}
 	}
 	else {
-		print("\nextended_part: cannot read sector\n");
+		printf("\nextended_part: cannot read sector\n");
 	}
 
 	tmp -= 256;
@@ -70,7 +70,7 @@ static void extended_part (struct ata_disk *disk, int begin) {
 
 	/* Verify 'magic word' to know if the partition table is valid */
 	if (partition_table->magic_word != 0xaa55)
-		 print("!");
+		 printf("!");
 
 	for (i = 3 ; i < 4 ; i++) {
 		switch (partition_table->entry[i].type) {
@@ -81,7 +81,7 @@ static void extended_part (struct ata_disk *disk, int begin) {
 					disk->partition[ext_no].type  = partition_table->entry[i].type;
 					disk->partition[ext_no].begin = partition_table->entry[i].dist_sec + begin;
 					disk->partition[ext_no].size  = partition_table->entry[i].size;
-					print("part%i ", ext_no);
+					printf("part%i ", ext_no);
 					ext_no++;
 				}
 				
@@ -110,11 +110,11 @@ static void partition_check (struct ata_disk *disk) {
 	struct partition_table_t *partition_table;
 
 
-	print(" Partition check: ");
+	printf(" Partition check: ");
 
 	tmp = malloc(512);
 	if (tmp == NULL) {
-		print("Not enough memory\n");
+		printf("Not enough memory\n");
 		return;
 	}
 
@@ -133,7 +133,7 @@ static void partition_check (struct ata_disk *disk) {
 		}
 	}
 	else {
-		print("cannot read sector 1");
+		printf("cannot read sector 1");
 	}
 
 	tmp -= 256;
@@ -146,27 +146,27 @@ static void partition_check (struct ata_disk *disk) {
 				disk->partition[i].type  = partition_table->entry[i].type;
 				disk->partition[i].begin = partition_table->entry[i].dist_sec;
 				disk->partition[i].size  = partition_table->entry[i].size;
-				print("part%i ", i);
+				printf("part%i ", i);
 			}
 
 			switch (partition_table->entry[i].type) {
-				case 0x05:  print("< ");
+				case 0x05:  printf("< ");
 								extended_part(disk, partition_table->entry[i].dist_sec);
-								print("> ");
+								printf("> ");
 								break;
-				case 0x0f:  print("< ");
+				case 0x0f:  printf("< ");
 								extended_part(disk, partition_table->entry[i].dist_sec);
-								print("> ");
+								printf("> ");
 								break;
 			}
 
 		}
 	}
 	else {
-		print("Invalid signature (0x%x)", partition_table->magic_word);
+		printf("Invalid signature (0x%x)", partition_table->magic_word);
 	}
 
-	print("\n");
+	printf("\n");
 
 	free(tmp);
 	return;
@@ -194,7 +194,7 @@ static int lba_capacity_is_ok (struct drive_id_t *drive_id) {
 
 	if (((drive_id->command_set_2 & 0x400) == 0x400) &
 		 ((drive_id->cfs_enable_2 & 0x400) == 0x400)) {
-		 	print("48-bit Drive (not supported)");
+		 	printf("48-bit Drive (not supported)");
 			return 0;
 	}
 
@@ -304,7 +304,7 @@ static void print_ide_info (int command, struct ata_disk *disk, struct drive_id_
 	
 			((drive_id->buf_size / 2) > 0) ? sprintf(cache, " w/%ik cache", (drive_id->buf_size / 2)) : sprintf(cache, ""); //cache is optional
 	
-			print("ata%s-%s: %s %s%s%iMb%s, CHS=%i/%i/%i %s\n", (disk->controller==0) ? "0" : "1",
+			printf("ata%s-%s: %s %s%s%iMb%s, CHS=%i/%i/%i %s\n", (disk->controller==0) ? "0" : "1",
 																			  	  drive[(disk->drive == 0xA0) ? 1 : 0],
 																			  	  drive_id->model,
 																			  	  &drive_id->model[old_i],
@@ -349,7 +349,7 @@ static void print_ide_info (int command, struct ata_disk *disk, struct drive_id_
 	
 			((drive_id->buf_size / 2) > 0) ? sprintf(cache, " w/%ik cache", (drive_id->buf_size / 2)) : sprintf(cache, ""); //cache is optional
 	
-			print("ata%s-%s: %s %s%s%iMb%s, CHS=%i/%i/%i %s\n", (disk->controller==0) ? "0" : "1",
+			printf("ata%s-%s: %s %s%s%iMb%s, CHS=%i/%i/%i %s\n", (disk->controller==0) ? "0" : "1",
 																			  	  drive[(disk->drive == 0xA0) ? 1 : 0],
 																			  	  drive_id->model,
 																			  	  &drive_id->model[old_i],
@@ -387,7 +387,7 @@ static void print_ide_info (int command, struct ata_disk *disk, struct drive_id_
 	
 		((drive_id->buf_size / 2) > 0) ? sprintf(cache, "w/%ik cache, ", (drive_id->buf_size / 2)) : sprintf(cache, ""); //cache is optional
 	
-		print("ata%s-%s: %s %s%s%s%s\n", (disk->controller==0) ? "0" : "1",
+		printf("ata%s-%s: %s %s%s%s%s\n", (disk->controller==0) ? "0" : "1",
 												 	   drive[(disk->drive == 0xA0) ? 1 : 0],
 														drive_id->model,
 														&drive_id->model[old_i],
@@ -417,7 +417,7 @@ static void detect_drive (struct ata_disk *disk) {
 
 	drive_id = malloc(sizeof(struct drive_id_t));
 	if (drive_id == NULL) {
-		print("DISK-ATA: not enough memory !!!\n");
+		printf("DISK-ATA: not enough memory !!!\n");
 		return;
 	}
 
@@ -477,14 +477,14 @@ int probe_controller(struct ata_disk *disk) {
 	if (ata_controller[disk->controller].io_base == 0) return 0;
 
 	#ifdef DISK_ATA_DEBUG
-		print("DISK-ATA: Trying to find an IDE controller at 0x%x...  ",
+		printf("DISK-ATA: Trying to find an IDE controller at 0x%x...  ",
 				 ata_controller[disk->controller].io_base);
 	#endif
 
 /*	res1 = inportb(disk->io_base + NRSECT_REG);
 	res2 = inportb(disk->io_base + SECTOR_REG);*/
 
-/*	print("\nres1=0x%x, res2=0x%x    0x%x   0x%x\n", res1, res2, inportb(0x1f2),
+/*	printf("\nres1=0x%x, res2=0x%x    0x%x   0x%x\n", res1, res2, inportb(0x1f2),
 inportb(0x1f3));*/
 
 	outportb(ata_controller[disk->controller].io_base + NRSECT_REG, 0x55);
@@ -495,7 +495,7 @@ inportb(0x1f3));*/
 	res1 = inportb(ata_controller[disk->controller].io_base + NRSECT_REG);
 	res2 = inportb(ata_controller[disk->controller].io_base + SECTOR_REG);
 
-/*	print("res1=0x%x, res2=0x%x\n", res1, res2);*/
+/*	printf("res1=0x%x, res2=0x%x\n", res1, res2);*/
 
 	if ((res1 == 0x55) && (res2 == 0xaa))
 		return 1;
@@ -551,9 +551,9 @@ void ide_detect (void) {
 
 /*	for (i = 0 ; i < MAX_IDE_CONTROLLERS ; i++) {
 		if (probe_controller(&ata_disks[i][MASTER]))
-			print("OK\n");
+			printf("OK\n");
 		else
-			print("\n");
+			printf("\n");
 	}*/
 
 	detect_drive(&ata_controller[0].master);
