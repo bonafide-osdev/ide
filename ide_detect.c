@@ -67,15 +67,25 @@ static void print_info (struct ata_disk *disk, struct drive_id_t *drive_id) {
 		default:   type = 4; break;
 	}
 
-	dprintf("ata%i-%s: %s %s, %s using ???", (int)disk->controller
+	dprintf("ata%i-%s: %s %s, %s ", (int)disk->controller
 								, drive[(disk->drive == 0xa0) ? 1 : 0]
 								, &drive_id->model[0]
 								, &drive_id->model[old_i]
 								, disktype[type]);
 
-	// (lib's printf has no 64 bit numbers)
-	if (type == 0)
-		printf("%u MB, ", (unsigned)(disk->capacity / 2048));
+	if (type == 0) {
+
+		// (lib's printf has no 64 bit numbers)
+		dprintf("%u MB, using ", (unsigned)(disk->capacity / 2048));
+
+		if (disk->capabilities & LBA_48)
+			dprintf("LBA48 ");
+		else if (disk->capabilities & LBA_28)
+			dprintf("LBA28 ");
+		else
+			dprintf("CHS=%i/%i/%i ", (int)disk->cyls, (int)disk->heads, (int)disk->sectors);
+
+	}
 
 /*		dprintf("ata%s-%s: %s %s%s%lliMb%s, CHS=%i/%i/%i %s\n", (disk->controller==0) ? "0" : "1",
 																				drive[(disk->drive == 0xA0) ? 1 : 0],
@@ -176,7 +186,27 @@ static void check_hpa (struct ata_disk *disk, struct drive_id_t *drive_id) {
 
 	/* Host protected area !!! */
 
-	
+/*
+	printk(KERN_INFO "%s: Host Protected Area detected.\n"
+			 "\tcurrent capacity is %llu sectors (%llu MB)\n"
+			 "\tnative  capacity is %llu sectors (%llu MB)\n",
+			 drive->name,
+			 capacity, sectors_to_MB(capacity),
+			 set_max, sectors_to_MB(set_max));
+
+	if (!drive->stroke)
+		return;
+
+	if (lba48)
+		set_max = idedisk_set_max_address_ext(drive, set_max);
+	else
+		set_max = idedisk_set_max_address(drive, set_max);
+	if (set_max) {
+		drive->capacity64 = set_max;
+		printk(KERN_INFO "%s: Host Protected Area disabled.\n",
+				 drive->name);
+	}
+*/
 
 }
 
@@ -232,15 +262,19 @@ static void ide_hd_init_size (struct ata_disk *disk, struct drive_id_t *drive_id
 	hpa = hpa_support(drive_id);
 
 	if (lba48_support(drive_id)) {
+		disk->capabilities |= LBA_48;
 		disk->capacity = drive_id->lba_capacity_2;
 		if (hpa)
 			check_hpa(disk, drive_id);
 	}
 	else if ((drive_id->capability & 2) && lba_capacity_is_ok(drive_id)) {
+		disk->capabilities |= LBA_28;
 		disk->capacity = drive_id->lba_capacity;
+		if (hpa)
+			check_hpa(disk, drive_id);
 	}
 	else {
-		/* No LBA: capacity stays 0, and sectors are addressed by CHS */
+		/* No LBA: sectors are addressed by CHS */
 		if (drive_id->cur_cyls == 0) {
 			disk->cyls = drive_id->cyls;
 			disk->heads = drive_id->heads;
@@ -251,6 +285,7 @@ static void ide_hd_init_size (struct ata_disk *disk, struct drive_id_t *drive_id
 			disk->heads = drive_id->cur_heads;
 			disk->sectors = drive_id->cur_sectors;
 		}
+		disk->capacity = (u32)disk->cyls * disk->heads * disk->sectors;
 	}
 
 }
@@ -286,7 +321,7 @@ static void extended_part (struct ata_disk *disk, int begin) {
 		return;
 	}
 
-	if (disk->capacity != 0) {
+	if (disk->capabilities & (LBA_28 | LBA_48)) {
 		chs.sector = begin & 0xff;
 		cyl_LSB    = (begin >> 8) & 0xff;;
 		cyl_MSB    = (begin >> 16) & 0xff;

@@ -20,7 +20,8 @@
 
 /* Disk capabilities */
 #define DWORD_IO	1
-#define LBA_48		2
+#define LBA_28		2
+#define LBA_48		4
 
 
 
@@ -43,7 +44,7 @@ struct partition_t {
 /* Store drive information */
 struct ata_disk {
 	u8		type;				/* 0xff: No drive
-									0x82: Hard drive using LBA
+									0x82: Hard drive using LBA (or LBA_48)
 									0x05: CD-ROM or DVD-ROM
 									0x02: Hard drive without LBA
 									0x01: IDE TAPE
