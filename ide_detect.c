@@ -693,8 +693,8 @@ void ide_detect (void) {
 
 	/* We first initialize the 'ata_controller' array with default values*/
 
-	grab_ioports(0x1f0 ,8);
-	grab_ioports(0x170 ,8);
+	grab_ioports(0x1f0 ,8); grab_ioports(0x3f6 ,1);
+	grab_ioports(0x170 ,8); grab_ioports(0x376 ,1);
 
 	for (i = 0 ; i < MAX_IDE_CONTROLLERS ; i++)
 		memset(&ata_controller[i], 0, sizeof(struct ata_controller_t));
