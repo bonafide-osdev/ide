@@ -89,9 +89,9 @@ static void print_info (struct ata_disk *disk, struct drive_id_t *drive_id) {
 	if (type == 0) {
 
 		// (lib's printf has no 64 bit numbers: a 32-bit number of MB is enough)
-		tmp_capacity = disk->capacity / 2048;
-		if (tmp_capacity > 1024)
-			dprintf(" (%u.%u GB)", tmp_capacity / 1024, (tmp_capacity % 1024) * 10 / 1024);
+		tmp_capacity = (unsigned)(((disk->capacity * 512) / 1000) / 1000);
+		if (tmp_capacity > 1000)
+			dprintf(" (%u.%03u GB)", tmp_capacity / 1000, tmp_capacity % 1000);
 		else
 			dprintf(" (%u MB)", tmp_capacity);
 
@@ -358,7 +358,7 @@ static void extended_part (struct ata_disk *disk, int begin) {
 		/* Data is ready, no error */
 		for (i = 0 ; i < 256 ; i++) {
 			*tmp = inportw(base);
-			tmp ++;
+			tmp++;
 		}
 	}
 	else {
@@ -546,7 +546,7 @@ static void detect_drive (struct ata_disk *disk) {
 
 	drive_id = malloc(sizeof(struct drive_id_t));
 	if (drive_id == NULL) {
-		dprintf("DISK-ATA: not enough memory !!!\n");
+		printf_bochs("DISK-ATA: not enough memory !!!\n");
 		return;
 	}
 
@@ -620,8 +620,8 @@ int probe_controller(struct ata_disk *disk) {
 	if (ata_controller[disk->controller].io_base == 0) return 0;
 
 	#ifdef DISK_ATA_DEBUG
-		dprintf("DISK-ATA: Trying to find an IDE controller at 0x%x...  ",
-				 ata_controller[disk->controller].io_base);
+		printf_bochs("DISK-ATA: Trying to find an IDE controller at 0x%x...  ",
+						(unsigned)ata_controller[disk->controller].io_base);
 	#endif
 
 /*	res1 = inportb(disk->io_base + NRSECT_REG);
