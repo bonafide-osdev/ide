@@ -23,9 +23,9 @@ void entry(void) {
 
 	set_ipc_name("DISK-ATA");
 
-	grab_startup_lock();
+	//grab_startup_lock();
 	ide_detect();
-	release_startup_lock();
+	//release_startup_lock();
 
 	/* Now, we wait for some commands */
 	buffer = malloc(ATA_COMMANDS_BUFFER);
