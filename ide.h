@@ -141,6 +141,7 @@ struct ide_req_t {
 	u32						did;
 	unsigned long long	sector;
 	u32						nb_sectors;
+	char						*buffer;
 	thread_num				sender;
 	u32						errors;
 	struct ide_req_t		*next;
@@ -419,10 +420,12 @@ void	hd_log_to_chs (struct ata_disk *disk, int log, struct chs_t *chs);
 void	ide_detect (void);
 int	probe_controller(struct ata_controller_t *controller);
 void	ide_interrupt_handler (struct ata_controller_t *controller);
-void	ide_read (thread_num sender, struct block_request	*request);
+void	add_request (struct ide_req_t *req);
+void	del_request (struct ide_req_t *req);
+void	ide_read (thread_num sender, struct block_request *block_req);
 void	ide_send_command (struct ata_disk *disk, int cmd, unsigned long long sector, int nrsectors);
 void	ide_wait (void);
-void	ide_write (thread_num sender, struct block_request	*request);
+void	ide_write (thread_num sender, struct block_request *block_req);
 void	select_drive(struct ata_disk *disk);
 void	unexpected_interrupt (int controller_nb);
 

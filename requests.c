@@ -11,11 +11,45 @@
 
 
 /*
+ * add_request
+ *
+ */
+void add_request (struct ide_req_t *req) {
+	(void)req;	/* (not written yet) */
+}
+
+
+
+
+
+
+
+
+
+
+/*
+ * del_request
+ *
+ */
+void del_request (struct ide_req_t *req) {
+	(void)req;	/* (not written yet) */
+}
+
+
+
+
+
+
+
+
+
+
+/*
  * ide_read
  *
  * Read sectors from an IDE drive
  */
-void ide_read (thread_num sender, struct block_request *request) {
+void ide_read (thread_num sender, struct block_request *block_req) {
 
 	u32					controller, drive, part;
 	u32					res = -1;	/* (anything but 1 is a failure) */
@@ -24,23 +58,23 @@ void ide_read (thread_num sender, struct block_request *request) {
 
 	#ifdef DEBUG_IDE_READ
 		printf_bochs("ide_read(): sender=0x%x:0x%x request: 0x%x %u %u\n",
-						(unsigned)sender.pid, (unsigned)sender.tid, (unsigned)request->did,
-						(unsigned)request->sector, (unsigned)request->nbsector);
+						(unsigned)sender.pid, (unsigned)sender.tid, (unsigned)block_req->did,
+						(unsigned)block_req->sector, (unsigned)block_req->nbsector);
 		dprintf("ide_read(): sender=0x%x:0x%x request: 0x%x %u %u\n",
-						(unsigned)sender.pid, (unsigned)sender.tid, (unsigned)request->did,
-						(unsigned)request->sector, (unsigned)request->nbsector);
+						(unsigned)sender.pid, (unsigned)sender.tid, (unsigned)block_req->did,
+						(unsigned)block_req->sector, (unsigned)block_req->nbsector);
 	#endif
 
 	/* Check sender ??? */
 
 	/* Check if 'did' is valid */
-	controller	= request->did >> 16;
-	drive			= (request->did >> 8) & 0xff;
-	part			= request->did & 0xff;
+	controller	= block_req->did >> 16;
+	drive			= (block_req->did >> 8) & 0xff;
+	part			= block_req->did & 0xff;
 
 	if (controller >= MAX_IDE_CONTROLLERS || drive > SLAVE || part >= MAX_NB_PARTITIONS) {
 		#ifdef DEBUG_IDE_READ
-			printf_bochs("ide_read(): bad drive id 0x%x\n", (unsigned)request->did);
+			printf_bochs("ide_read(): bad drive id 0x%x\n", (unsigned)block_req->did);
 		#endif
 		goto on_error;
 	}
@@ -55,16 +89,18 @@ void ide_read (thread_num sender, struct block_request *request) {
 	}
 
 	/* (written so that sector + nbsector can't overflow) */
-	if ((request->nbsector > disk->partition[part].size) ||
-		(request->sector > disk->partition[part].size - request->nbsector)) {
+	if ((block_req->nbsector > disk->partition[part].size) ||
+		(block_req->sector > disk->partition[part].size - block_req->nbsector)) {
 		printf_bochs("ide_read: Invalid request (%u %u %u)\n",
-						(unsigned)request->sector, (unsigned)request->nbsector, (unsigned)disk->partition[part].size);
+						(unsigned)block_req->sector, (unsigned)block_req->nbsector, (unsigned)disk->partition[part].size);
 		goto on_error;
 	}
 
-	printf_bochs("%u %u\n", (unsigned)disk->partition[part].begin, (unsigned)request->sector);
+	/* OK, 'did' is valid, going to initialize 'ide_req' with data from 'block_req' */
 
-	ide_send_command(disk, CMD_READ, (unsigned long long)disk->partition[part].begin + request->sector, request->nbsector);
+	printf_bochs("%u %u\n", (unsigned)disk->partition[part].begin, (unsigned)block_req->sector);
+
+	ide_send_command(disk, CMD_READ, (unsigned long long)disk->partition[part].begin + block_req->sector, block_req->nbsector);
 
 	/* (the data isn't read back yet: say it failed, so the sender doesn't wait for ever) */
 
@@ -82,9 +118,9 @@ on_error:
 
 
 /* (not written yet: says it failed, so the sender doesn't wait for ever) */
-void ide_write (thread_num sender, struct block_request *request) {
+void ide_write (thread_num sender, struct block_request *block_req) {
 
-	(void)request;
+	(void)block_req;
 	send_ipc(sender, 0, NULL, 0, NULL, 0);
 
 }
