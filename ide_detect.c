@@ -515,6 +515,9 @@ void ide_detect (void) {
 
 	/* We first initialize the 'ata_controller' array with default values*/
 
+	grab_ioports(0x1f0 ,8);
+	grab_ioports(0x170 ,8);
+  
 	ata_controller[0].io_base					= 0x1f0;
 	ata_controller[0].irq						= 14;
 	ata_controller[1].io_base					= 0x170;
