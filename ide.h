@@ -8,6 +8,20 @@
 
 
 
+#include "io.h"
+#include "os.h"
+#include "diag.h"
+#include "uvfs.h"
+#include "block.h"
+#include "locks.h"
+#include "malloc.h"
+#include "string.h"
+#include "threads.h"
+
+
+
+
+
 /* (qemu needs the longer wait: with 1000 polls the sector reads fail) */
 /* #define USE_BOCHS			1 */
 
@@ -15,6 +29,7 @@
 
 #define DISK_ATA_DEBUG	1
 /* #define DEBUG_IDE_PART	1 */
+#define DEBUG_IDE_READ
 
 
 
@@ -99,8 +114,7 @@ struct ata_controller_t {
 	u8						irq;				/* ATA controller IRQ */
 	u8						install_interrupt_handler;
 	u32					nb;				/* To know controller number (0, 1, ...) */
-	struct ata_disk	master;
-	struct ata_disk	slave;
+	struct ata_disk	drive[2];
 };
 
 
@@ -370,7 +384,9 @@ void	hd_log_to_chs (struct ata_disk *disk, int log, struct chs_t *chs);
 void	ide_detect (void);
 int	probe_controller(struct ata_disk *disk);
 void	ide_interrupt_handler (struct ata_controller_t *controller);
+void	ide_read (thread_num sender, struct block_request	*request);
 void	ide_wait (void);
+void	ide_write (thread_num sender, struct block_request	*request);
 void	select_drive(struct ata_disk *disk);
 
 

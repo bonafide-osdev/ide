@@ -7,14 +7,7 @@
 
 
 
-#include "io.h"
-#include "os.h"
 #include "ide.h"
-#include "diag.h"
-#include "uvfs.h"
-#include "locks.h"
-#include "malloc.h"
-#include "threads.h"
 
 
 
@@ -30,10 +23,10 @@ struct ata_controller_t		ata_controller[MAX_IDE_CONTROLLERS];
  */
 void entry(void) {
 
-	u32					code, i, j;
-	char					*buffer;
-	thread_num			sender;
-	drivereg_request	req;
+	u32						code, i, j;
+	thread_num				sender;
+	drivereg_request		req;
+	struct block_request	request;
 
 
 	#ifdef DISK_ATA_DEBUG
@@ -66,9 +59,9 @@ void entry(void) {
 
 			/* Going to register the partitions on this controller */
 			for (j = 0 ; j < MAX_NB_PARTITIONS ; j++) {
-				if (ata_controller[i].master.partition[j].type) {
+				if (ata_controller[i].drive[MASTER].partition[j].type) {
 					req.did = ((i & 0xff) << 16 ) | (j & 0xff);
-					printf_bochs("Going to register ata%u-0:part%u (0x%x)\n", (unsigned)i, (unsigned)j, (unsigned)req.did);
+					printf_bochs("Going to register ata%u-0:part%u (did=0x%x)\n", (unsigned)i, (unsigned)j, (unsigned)req.did);
 					send_ipc(vfs, CODE_vfs_add_drive, &req, sizeof(drivereg_request), NULL, 0);
 					send_ipc(vfs, CODE_vfs_detect_fs, &req.did, sizeof(req.did), NULL, 0);
 				}
@@ -76,9 +69,9 @@ void entry(void) {
 
 			/* Same thing for the slave drive */
 			for (j = 0 ; j < MAX_NB_PARTITIONS ; j++) {
-				if (ata_controller[i].slave.partition[j].type) {
+				if (ata_controller[i].drive[SLAVE].partition[j].type) {
 					req.did = ((i & 0xff) << 16 ) | ((u8)1 << 8) | (j & 0xff);
-					printf_bochs("Going to register ata%u-1:part%u (0x%x)\n", (unsigned)i, (unsigned)j, (unsigned)req.did);
+					printf_bochs("Registering ata%u-1:part%u (did=0x%x)\n", (unsigned)i, (unsigned)j, (unsigned)req.did);
 					send_ipc(vfs, CODE_vfs_add_drive, &req, sizeof(drivereg_request), NULL, 0);
 					send_ipc(vfs, CODE_vfs_detect_fs, &req.did, sizeof(req.did), NULL, 0);
 				}
@@ -91,22 +84,33 @@ void entry(void) {
 		}
 	}
 
+
 	/* Now, we wait for some commands */
-	buffer = malloc(ATA_COMMANDS_BUFFER);
-	if (buffer == NULL) {
-		dprintf("ATA-DEBUG: not enough memory to allocate buffer\n");
-		while(1) yield();
-	}
 
 	#ifdef DISK_ATA_DEBUG
 		printf_bochs("ATA-DEBUG: Waiting for some commmands\n");
 	#endif
 
 	while (1) {
-		receive_ipc(&sender, &code, buffer, ATA_COMMANDS_BUFFER, NULL, 0);
-		dprintf("DISK-ATA: we received a message !!!");
-		// Nothing is served yet: say so, so the sender doesn't wait for ever
-		send_ipc(sender, 0, NULL, 0, NULL, 0);
+		receive_ipc(&sender, &code, &request, sizeof(struct block_request), NULL, 0);
+		switch (code) {
+			case CODE_disk_read:
+				ide_read(sender, &request);
+				break;
+
+
+			case CODE_disk_write:
+				printf_bochs("ATA-DEBUG: CODE_disk_write received\n");
+				ide_write(sender, &request);
+				break;
+
+
+			default:
+				printf_bochs("ATA-DEBUG: Unknown code received (0x%x)\n", (unsigned)code);
+				// (so the sender doesn't wait for ever)
+				send_ipc(sender, 0, NULL, 0, NULL, 0);
+				break;
+		}
 	}
 
 }

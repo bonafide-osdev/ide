@@ -1,24 +1,19 @@
 /*
- * drivers/ide/ide_detect.c	Version 0.1		Mar 08, 2005
+ * drivers/ide/ide_detect.c	Version 0.2		Mar 08, 2005
  *
  * Written by Gregory 'GaLi' Cavelier
  *
  *
- * IDE disks detection
+ * IDE disks/paritions detection
  *
  *
  * NOTE: parts of this code are adapted from Linux
  */
 
 
-#include "io.h"
-#include "os.h"
+
 #include "ide.h"
-#include "diag.h"
-#include "uvfs.h"
-#include "block.h"
-#include "malloc.h"
-#include "string.h"
+
 
 
 
@@ -711,28 +706,28 @@ void ide_detect (void) {
 
 
 	/* Primary controller master init */
-	ata_controller[0].master.type				= 0xff;
-	ata_controller[0].master.controller		= 00;
-	ata_controller[0].master.drive			= 0xa0;
-	ata_controller[0].master.capabilities	= 0;
+	ata_controller[0].drive[MASTER].type			= 0xff;
+	ata_controller[0].drive[MASTER].controller	= 00;
+	ata_controller[0].drive[MASTER].drive			= 0xa0;
+	ata_controller[0].drive[MASTER].capabilities	= 0;
 
 	/* Primary controller slave init */
-	ata_controller[0].slave.type				= 0xff;
-	ata_controller[0].slave.controller		= 00;
-	ata_controller[0].slave.drive				= 0xb0;
-	ata_controller[0].slave.capabilities	= 0;
+	ata_controller[0].drive[SLAVE].type				= 0xff;
+	ata_controller[0].drive[SLAVE].controller		= 00;
+	ata_controller[0].drive[SLAVE].drive			= 0xb0;
+	ata_controller[0].drive[SLAVE].capabilities	= 0;
 
 	/* Secondary controller master init */
-	ata_controller[1].master.type				= 0xff;
-	ata_controller[1].master.controller		= 01;
-	ata_controller[1].master.drive			= 0xa0;
-	ata_controller[1].master.capabilities 	= 0;
+	ata_controller[1].drive[MASTER].type			= 0xff;
+	ata_controller[1].drive[MASTER].controller	= 01;
+	ata_controller[1].drive[MASTER].drive			= 0xa0;
+	ata_controller[1].drive[MASTER].capabilities	= 0;
 
 	/* Secondary controller slave init */
-	ata_controller[1].slave.type				= 0xff;
-	ata_controller[1].slave.controller		= 01;
-	ata_controller[1].slave.drive				= 0xb0;
-	ata_controller[1].slave.capabilities	= 0;
+	ata_controller[1].drive[SLAVE].type				= 0xff;
+	ata_controller[1].drive[SLAVE].controller		= 01;
+	ata_controller[1].drive[SLAVE].drive			= 0xb0;
+	ata_controller[1].drive[SLAVE].capabilities	= 0;
 
 /*	for (i = 0 ; i < MAX_IDE_CONTROLLERS ; i++) {
 		if (probe_controller(&ata_disks[i][MASTER]))
@@ -744,19 +739,19 @@ void ide_detect (void) {
 	#ifdef DISK_ATA_DEBUG
 		printf_bochs("ATA-DEBUG: Searching for drives on ata0-0\n");
 	#endif
-	detect_drive(&ata_controller[0].master);
+	detect_drive(&ata_controller[0].drive[MASTER]);
 	#ifdef DISK_ATA_DEBUG
 		printf_bochs("ATA-DEBUG: Searching for drives on ata0-1\n");
 	#endif
-	detect_drive(&ata_controller[0].slave);
+	detect_drive(&ata_controller[0].drive[SLAVE]);
 
 	#ifdef DISK_ATA_DEBUG
 		printf_bochs("ATA-DEBUG: Searching for drives on ata1-0\n");
 	#endif
-	detect_drive(&ata_controller[1].master);
+	detect_drive(&ata_controller[1].drive[MASTER]);
 	#ifdef DISK_ATA_DEBUG
 		printf_bochs("ATA-DEBUG: Searching for drives on ata1-1\n");
 	#endif
-	detect_drive(&ata_controller[1].slave);
+	detect_drive(&ata_controller[1].drive[SLAVE]);
 
 }
