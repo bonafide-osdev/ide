@@ -28,13 +28,13 @@ void entry(void) {
 	/* Now, we wait for some commands */
 	buffer = malloc(ATA_COMMANDS_BUFFER);
 	if (buffer == NULL) {
-		printf("DISK-ATA: not enough memory\n");
+		dprintf("DISK-ATA: not enough memory\n");
 		while(1) i_give_up();
 	}
 
 	while(1){
 		receive_ipc(&sender, &code, buffer, ATA_COMMANDS_BUFFER, NULL, 0);
-		printf("DISK-ATA: we received a message !!!");
+		dprintf("DISK-ATA: we received a message !!!");
 	}
 
 }
