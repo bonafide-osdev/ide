@@ -66,6 +66,11 @@
 
 
 
+typedef void interrupt_handler_t(int nb);
+
+
+
+
 
 struct partition_t {
 	u8		type;
@@ -110,11 +115,12 @@ struct ata_disk {
 
 /* Strore controller information */
 struct ata_controller_t {
-	u16					io_base;			/* I/O base register */
-	u8						irq;				/* ATA controller IRQ */
-	u8						install_interrupt_handler;
-	u32					nb;				/* To know controller number (0, 1, ...) */
-	struct ata_disk	drive[2];
+	u16						io_base;			/* I/O base register */
+	u8							irq;				/* ATA controller IRQ */
+	u8							install_interrupt_handler;
+	u32						nb;				/* To know controller number (0, 1, ...) */
+	interrupt_handler_t	*handler;
+	struct ata_disk		drive[2];
 };
 
 
@@ -363,7 +369,6 @@ struct chs_t {
 
 
 
-typedef void interrupt_handler_t(struct ata_controller_t *controller);
 
 
 
@@ -373,6 +378,7 @@ extern struct ata_controller_t ata_controller[MAX_IDE_CONTROLLERS];
 /* The driver's main thread, and the VFS it registers partitions with */
 extern thread_num ata_main_thread;
 extern thread_num vfs;
+extern lock ide_lock;
 
 
 
@@ -385,9 +391,11 @@ void	ide_detect (void);
 int	probe_controller(struct ata_disk *disk);
 void	ide_interrupt_handler (struct ata_controller_t *controller);
 void	ide_read (thread_num sender, struct block_request	*request);
+void	ide_send_command (struct ata_disk *disk, int sector, int nrsectors);
 void	ide_wait (void);
 void	ide_write (thread_num sender, struct block_request	*request);
 void	select_drive(struct ata_disk *disk);
+void	unexpected_interrupt (int controller_nb);
 
 
 

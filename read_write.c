@@ -51,6 +51,7 @@ void ide_read (thread_num sender, struct block_request *request) {
 		goto on_error;
 	}
 
+	ide_send_command(disk, disk->partition[part].begin + request->sector, request->nbsector);
 
 
 on_error:

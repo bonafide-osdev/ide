@@ -23,7 +23,13 @@
 
 
 
-static void unexpected_interrupt (struct ata_controller_t *controller) {
+void unexpected_interrupt (int controller_nb) {
+
+	struct ata_controller_t *controller;
+
+
+	controller = &ata_controller[controller_nb];
+
 	dprintf("Unexpected interrupt (IRQ %i) from controller ata%i (STATUS_REQ=0x%x)\n",
 				(int)controller->irq, (int)controller->nb,
 				(unsigned)inportb(controller->io_base + STATUS_REG));
@@ -40,12 +46,10 @@ static void unexpected_interrupt (struct ata_controller_t *controller) {
 
 void ide_interrupt_handler (struct ata_controller_t *controller) {
 
-	u16						irq;
-	interrupt_handler_t	*handler;
+	u16	irq;
 
 
 	irq = controller->irq;
-	handler = &unexpected_interrupt;
 
 	#ifdef DISK_ATA_DEBUG
 		printf_bochs("ATA-DEBUG: Waiting for IRQ %i\n", (int)irq);
@@ -53,8 +57,8 @@ void ide_interrupt_handler (struct ata_controller_t *controller) {
 
 	while (1) {
 		wait_for_irq(irq);
-		handler(controller);
-		handler = &unexpected_interrupt;
+		controller->handler(controller->nb);
+		controller->handler = &unexpected_interrupt;
 	}
 
 }

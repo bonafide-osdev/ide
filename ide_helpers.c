@@ -149,3 +149,23 @@ void hd_log_to_chs (struct ata_disk *disk, int log, struct chs_t *chs) {
 	chs->sector = 1 + (log % disk->sectors);
 
 }
+
+
+
+
+
+
+
+
+
+
+/*
+ * ide_send_command
+ *
+ */
+void ide_send_command (struct ata_disk *disk, int sector, int nrsectors) {
+	/* (not written yet) */
+	(void)disk;
+	(void)sector;
+	(void)nrsectors;
+}

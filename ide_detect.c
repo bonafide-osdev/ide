@@ -701,8 +701,10 @@ void ide_detect (void) {
 
 	ata_controller[0].io_base					= 0x1f0;
 	ata_controller[0].irq						= 14;
+	ata_controller[0].handler					= &unexpected_interrupt;
 	ata_controller[1].io_base					= 0x170;
 	ata_controller[1].irq						= 15;
+	ata_controller[1].handler					= &unexpected_interrupt;
 
 
 	/* Primary controller master init */

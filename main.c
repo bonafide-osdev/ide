@@ -12,6 +12,7 @@
 
 
 /* Global variables */
+lock								ide_lock = initial_lock;
 thread_num						vfs;
 thread_num						ata_main_thread;
 struct ata_controller_t		ata_controller[MAX_IDE_CONTROLLERS];
