@@ -37,7 +37,6 @@
 
 
 
-
 struct partition_t {
 	u8		type;
 	u8		reserved[3];
@@ -84,6 +83,7 @@ struct ata_controller_t {
 	u16					io_base;			/* I/O base register */
 	u8						irq;				/* ATA controller IRQ */
 	u8						install_interrupt_handler;
+	u32					nb;				/* To know controller number (0, 1, ...) */
 	struct ata_disk	master;
 	struct ata_disk	slave;
 };
@@ -332,6 +332,9 @@ struct chs_t {
 #define	READY_STAT	0x40	/* Drive is ready */
 #define	BUSY_STAT	0x80	/* Drive is busy */
 
+
+
+typedef void interrupt_handler_t(struct ata_controller_t *controller);
 
 
 

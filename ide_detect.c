@@ -41,11 +41,11 @@ int ext_no = 5;
  */
 static void print_info (struct ata_disk *disk, struct drive_id_t *drive_id) {
 
-	int	i, j, old_i;
-	const char	*drive[] = {"slave ", "master"};
-	const char	*disktype[] = {"ATA DISK drive", "FLOPPY drive", "TAPE drive", "ATAPI CD/DVD-ROM drive", "UNKNOW drive" };
-
-	unsigned int type;
+	int						i, j, old_i;
+	const char				*drive[] = {"slave ", "master"};
+	const char				*disktype[] = {"ATA DISK drive", "FLOPPY drive", "TAPE drive", "ATAPI CD/DVD-ROM drive", "UNKNOW drive" };
+	unsigned int			type;
+	unsigned int			tmp_capacity;
 
 
 	/* First, the device name */
@@ -88,8 +88,12 @@ static void print_info (struct ata_disk *disk, struct drive_id_t *drive_id) {
 
 	if (type == 0) {
 
-		// (lib's printf has no 64 bit numbers)
-		dprintf(" (%u MB)", (unsigned)(disk->capacity / 2048));
+		// (lib's printf has no 64 bit numbers: a 32-bit number of MB is enough)
+		tmp_capacity = disk->capacity / 2048;
+		if (tmp_capacity > 1024)
+			dprintf(" (%u.%u GB)", tmp_capacity / 1024, (tmp_capacity % 1024) * 10 / 1024);
+		else
+			dprintf(" (%u MB)", tmp_capacity);
 
 		if (disk->capabilities & LBA_48)
 			dprintf(" using LBA48");
@@ -574,11 +578,6 @@ static void detect_drive (struct ata_disk *disk) {
 						}
 						ide_init(ATAPI_IDENTIFY, disk, drive_id);
 					}
-					else {
-						#ifdef DISK_ATA_DEBUG
-							dprintf("ATA-DEBUG: data not ready or drive error !!!\n");
-						#endif
-					}
 				}
 				else {
 					#ifdef DISK_ATA_DEBUG
@@ -669,6 +668,9 @@ void ide_detect (void) {
 
 	for (i = 0 ; i < MAX_IDE_CONTROLLERS ; i++)
 		memset(&ata_controller[i], 0, sizeof(struct ata_controller_t));
+
+	for (i = 0 ; i < MAX_IDE_CONTROLLERS ; i++)
+		ata_controller[i].nb = i;
 
 	ata_controller[0].io_base					= 0x1f0;
 	ata_controller[0].irq						= 14;

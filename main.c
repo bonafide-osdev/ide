@@ -39,8 +39,10 @@ void entry(void) {
 
 	/* Create threads to manage interrupts */
 	for (i = 0 ; i < MAX_IDE_CONTROLLERS ; i++) {
-		if (ata_controller[i].install_interrupt_handler)
+		if (ata_controller[i].install_interrupt_handler) {
+			dprintf("ata%i: base=0x%x, IRQ=%i\n", (int)i, (unsigned)ata_controller[i].io_base, (int)ata_controller[i].irq);
 			create_thread(ide_interrupt_handler, 1024, "p", &ata_controller[i]);
+		}
 	}
 
 	/* Now, we wait for some commands */
