@@ -27,14 +27,20 @@ struct ata_disk ata_disks[MAX_IDE_CONTROLLERS][2];
  */
 static int probe_controller(struct ata_disk *disk) {
 
-	char res1, res2;
+	u8 res1, res2;
 
 
 	if (disk->io_base == 0) return 0;
 
 	#ifdef DISK_ATA_DEBUG
-		print("DISK-ATA: Trying to find an IDE controller at 0x%x\n", disk->io_base);
+		print("DISK-ATA: Trying to find an IDE controller at 0x%x...", disk->io_base);
 	#endif
+
+	res1 = inportb(disk->io_base + NRSECT_REG);
+	res2 = inportb(disk->io_base + SECTOR_REG);
+
+/*	print("res1=0x%x, res2=0x%x    0x%x   0x%x\n", res1, res2, inportb(0x1f2),
+inportb(0x1f3));*/
 
 	outportb(disk->io_base + NRSECT_REG, 0x55);
 	outportb(disk->io_base + SECTOR_REG, 0xaa);
@@ -49,13 +55,12 @@ static int probe_controller(struct ata_disk *disk) {
 	res1 = inportb(disk->io_base + NRSECT_REG);
 	res2 = inportb(disk->io_base + SECTOR_REG);
 
-	print("res1=0x%x  %i, res2=0x%x  %i\n", res1, res2, res1, res2);
+/*	print("res1=0x%x, res2=0x%x\n", res1, res2);*/
 
-	res1 = inportb(disk->io_base);
-	res1 = 2;
-	print("0x%x  %i\n", res1, res1);
-
-	return 0;
+	if ((res1 == 0x55) && (res2 == 0xaa))
+		return 1;
+	else
+		return 0;
 
 }
 
@@ -96,7 +101,10 @@ void entry(void) {
 	ata_disks[1][SLAVE].irq 		= 15;
 
 	for (i = 0 ; i < MAX_IDE_CONTROLLERS ; i++) {
-		probe_controller(&ata_disks[i][MASTER]);
+		if (probe_controller(&ata_disks[i][MASTER]))
+			print("OK\n");
+		else
+			print("\n");
 	}
 
 	while(1) {
