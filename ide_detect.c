@@ -11,6 +11,108 @@
 
 
 /*
+ * extended_part
+ *
+ * Register some informations about extended partitions
+ */
+static void extended_part (struct ata_disk *disk, int begin) {
+
+	// Not written yet
+	(void)disk;
+	(void)begin;
+
+}
+
+
+
+
+
+
+/*
+ * partition_check
+ *
+ * Print and registers some informations about device's partitions
+ *
+ */
+static void partition_check (struct ata_disk *disk) {
+
+	int	i;
+	u16  *tmp;
+	u16 	base = ata_controller[disk->controller].io_base;
+	struct partition_table_t *partition_table;
+
+
+	print(" Partition check: ");
+
+	tmp = malloc(512);
+	if (tmp == NULL) {
+		print("Not enough memory\n");
+		return;
+	}
+
+	outportb(base + NRSECT_REG, 1);						/* Read 1 sector */
+   outportb(base + SECTOR_REG, 1);						/* Sector number */
+   outportb(base + CYL_LSB_REG, 0); 					/* Cylinder number (LSB) */
+   outportb(base + CYL_MSB_REG, 0); 					/* Cylinder number (MSB) */
+   outportb(base + DRIVE_HEAD_REG, disk->drive);	/* Head 0 */
+   outportb(base + CMD_REG, WIN_READ); 				/* Read sector command */
+
+	if ((!drive_error(disk)) && data_ready(disk)) {
+		/* Data is ready, no error */
+		for (i = 0 ; i < 256 ; i++) {
+			*tmp = inportw(base);
+//			print("%i: 0x%x ", i, *tmp);
+			tmp ++;
+		}
+
+	}
+	else {
+		print("cannot read sector 1");
+	}
+
+	tmp -= 256;
+	partition_table = (struct partition_table_t *)tmp;
+
+	/* Verify 'magic word' to know if the partition table is valid */
+	if (partition_table->magic_word == 0xaa55) {
+		for (i = 0 ; i < 4 ; i++) {
+			if (partition_table->entry[i].type != 0) {
+				disk->partition[i].type  = partition_table->entry[i].type;
+				disk->partition[i].begin = partition_table->entry[i].dist_sec;
+				disk->partition[i].size  = partition_table->entry[i].size;
+				print("part%i ", i);
+			}
+
+			switch (partition_table->entry[i].type) {
+				case 0x05:  print("< ");
+								extended_part(disk, partition_table->entry[i].dist_sec);
+								print("> ");
+								break;
+				case 0x0f:  print("< ");
+								extended_part(disk, partition_table->entry[i].dist_sec);
+								print("> ");
+								break;
+			}
+
+		}
+	}
+	else {
+		print("Invalid signature (0x%x)", partition_table->magic_word);
+	}
+
+	print("\n");
+
+	free(tmp);
+	return;
+
+}
+
+
+
+
+
+
+/*
  * lba_capacity_is_ok
  *
  * Performs a sanity check on the claimed "lba_capacity" value for a drive.
@@ -148,7 +250,8 @@ static void print_ide_info (int command, struct ata_disk *disk, struct drive_id_
 																			  	  disk->sectors,
 																			  	  (drive_id->dword_io != 0) ? "(32bits)" : "");
 
-		} else {
+		}
+		else {
 			/* Device doesn't support LBA */
 			if (drive_id->cur_cyls == 0) {
 				size = (drive_id->cyls *
@@ -157,7 +260,8 @@ static void print_ide_info (int command, struct ata_disk *disk, struct drive_id_
 				disk->cyls = drive_id->cyls;
 				disk->heads = drive_id->heads;
 				disk->sectors = drive_id->sectors;
-			} else {
+			}
+			else {
 				size = (drive_id->cur_cyls *
 						  drive_id->cur_heads *
 						  drive_id->cur_sectors) / 2048;
@@ -191,9 +295,12 @@ static void print_ide_info (int command, struct ata_disk *disk, struct drive_id_
 																			  	  disk->sectors,
 																			  	  (drive_id->dword_io != 0) ? "(32bits)" : "");
 
+			partition_check(disk);
+
 		}
 
-	} else {
+	}
+	else {
 		/* If it is an ATAPI device, we get his type :
 		 * 5 : CD-ROM or DVD-ROM
 		 * 1 : IDE TAPE
@@ -225,6 +332,10 @@ static void print_ide_info (int command, struct ata_disk *disk, struct drive_id_
 	}
 	
 }
+
+
+
+
 
 
 /*
@@ -276,6 +387,8 @@ static void detect_drive (struct ata_disk *disk) {
 		}
 	}
 
+	free(drive_id);
+
 }
 
 
@@ -310,12 +423,7 @@ inportb(0x1f3));*/
 	outportb(ata_controller[disk->controller].io_base + NRSECT_REG, 0x55);
 	outportb(ata_controller[disk->controller].io_base + SECTOR_REG, 0xaa);
 
-	__asm__ volatile("nop\n\t"
-				"nop\n\t"
-				"nop\n\t"
-				"nop\n\t"
-				"nop\n\t"
-				"nop\n\t");
+	ide_wait();
 
 	res1 = inportb(ata_controller[disk->controller].io_base + NRSECT_REG);
 	res2 = inportb(ata_controller[disk->controller].io_base + SECTOR_REG);
@@ -339,7 +447,7 @@ void ide_detect (void) {
 /*	int i;*/
 
 
-	/* We first initialize the 'ata_disks' array with default values*/
+	/* We first initialize the 'ata_controller' array with default values*/
 
 	ata_controller[0].io_base					= 0x1f0;
 	ata_controller[0].irq						= 14;
