@@ -294,12 +294,12 @@ struct chs_t {
 #define	DATA_REG 		0x00
 #define	ERR_REG        0x01   /* Read only */
 #define	FEATURES_REG   0x01   /* Write only */
-#define	NRSECT_REG     0x02
-#define	SECTOR_REG     0x03
-#define	CYL_LSB_REG    0x04
-#define	CYL_MSB_REG    0x05
+#define	NRSECT_REG     0x02   /* Sector count */
+#define	SECTOR_REG     0x03   /* Sector number */
+#define	CYL_LSB_REG    0x04   /* Cylinder low */
+#define	CYL_MSB_REG    0x05   /* Cylinder high */
 #define	DRIVE_HEAD_REG 0x06
-#define	STATUS_REG     0x07
+#define	STATUS_REG     0x07   /* Primary status */
 #define	CMD_REG        0x07
 
 
