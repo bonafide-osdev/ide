@@ -11,7 +11,7 @@
 #include "io.h"
 #include "os.h"
 #include "diag.h"
-#include "uvfs.h"
+#include "vfs/vfs.h"
 #include "block.h"
 #include "errno.h"
 #include "locks.h"

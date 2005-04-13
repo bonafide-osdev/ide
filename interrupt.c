@@ -13,7 +13,7 @@
 #include "os.h"
 #include "ide.h"
 #include "diag.h"
-#include "uvfs.h"
+#include "vfs/vfs.h"
 #include "block.h"
 #include "locks.h"
 #include "types.h"
