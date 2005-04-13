@@ -5,40 +5,31 @@
  *
  */
 
-
-
 #include "ide.h"
 
-
-
 /* Global variables */
-lock								ide_lock = initial_lock;
-thread_num						vfs;
-thread_num						ata_main_thread;
-struct ata_controller_t		ata_controller[MAX_IDE_CONTROLLERS];
-
-
-
+lock ide_lock = initial_lock;
+thread_num vfs;
+thread_num ata_main_thread;
+struct ata_controller_t ata_controller[MAX_IDE_CONTROLLERS];
 
 /*
  * Entry point
  */
 void entry(void) {
 
-	u32						code, i, j;
-	thread_num				sender;
-	drivereg_request		req;
-	struct block_request	request;
-
+	u32 code, i, j;
+	thread_num sender;
+	drivereg_request req;
+	struct block_request request;
 
 	#ifdef DISK_ATA_DEBUG
-		printf_bochs("ATA-DEBUG: Starting...\n");
+	printf_bochs("ATA-DEBUG: Starting...\n");
 	#endif
 
 	set_ipc_name("DISK-ATA");
 
 	/* Global variables initialization */
-
 
 	ata_main_thread = who_am_i();
 	vfs = get_vfs();
@@ -54,7 +45,7 @@ void entry(void) {
 	ide_detect();
 
 	#ifdef DISK_ATA_DEBUG
-		printf_bochs("ATA-DEBUG: Creating threads...\n");
+	printf_bochs("ATA-DEBUG: Creating threads...\n");
 	#endif
 
 	/* Create threads to manage interrupts */

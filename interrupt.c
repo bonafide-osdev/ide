@@ -7,8 +7,6 @@
  *
  */
 
-
-
 #include "io.h"
 #include "os.h"
 #include "ide.h"
@@ -29,14 +27,12 @@
  *
  */
 void CMD_READ_handler (int controller_nb) {
-
-	u16							data;
-	int							i;
-	u16							*buffer;
-	struct ide_req_t			*req;
-	struct ata_disk			*disk;
+	u16 data;
+	int i;
+	u16 *buffer;
+	struct ide_req_t *req;
+	struct ata_disk	*disk;
 	struct ata_controller_t	*controller;
-
 
 	controller = &ata_controller[controller_nb];
 	req = controller->current_req;
@@ -87,9 +83,7 @@ void CMD_READ_handler (int controller_nb) {
  *
  */
 void unexpected_interrupt (int controller_nb) {
-
 	struct ata_controller_t *controller;
-
 
 	controller = &ata_controller[controller_nb];
 
@@ -103,22 +97,11 @@ void unexpected_interrupt (int controller_nb) {
 
 }
 
-
-
-
-
-
-
-
-
-
 /*
  *
  */
 void ide_interrupt_handler (struct ata_controller_t *controller) {
-
-	u16	irq;
-
+	u16 irq;
 
 	irq = controller->irq;
 

@@ -27,8 +27,6 @@
 /* (qemu needs the longer wait: with 1000 polls the sector reads fail) */
 /* #define USE_BOCHS			1 */
 
-
-
 /* #define DISK_ATA_DEBUG */
 /* #define DEBUG_IDE_PART */
 /* #define DEBUG_IDE_READ */
@@ -36,27 +34,17 @@
 /* #define DEBUG_IDE_SEND_COMMAND */
 /* #define DEBUG_IDE_DETECT */
 
-
-
 #ifdef USE_BOCHS
 	#define WAIT_TIMEOUT	1000
 #else
 	#define WAIT_TIMEOUT	70000
 #endif
 
-
-
 #define MASTER	0
 #define SLAVE	1
 
-
-
 #define MAX_NB_PARTITIONS		10
 #define MAX_IDE_CONTROLLERS	2
-
-
-
-
 
 /* Disk capabilities */
 #define DWORD_IO		1
@@ -64,100 +52,69 @@
 #define LBA_48			4
 #define MULT_SECT		8
 
-
-
-
 /* 'cmd' parameter for ide_send_command */
 #define CMD_READ	0
 #define CMD_WRITE	1
 
-
-
-
 typedef void interrupt_handler_t(int nb);
 
-
-
-
-
 struct partition_t {
-	u8		type;
-	u8		reserved[3];
-	u32	begin;	/* Partition first logical sector */
-	u32	size;		/* Partition size (number of sectors) */
+	u8 type;
+	u8 reserved[3];
+	u32 begin;		/* Partition first logical sector */
+	u32 size;		/* Partition size (number of sectors) */
 };
-
-
-
-
-
 
 /* Store drive information */
 struct ata_disk {
-	u8		type;				/* 0xff: No drive
-									0x82: Hard drive using LBA (or LBA_48)
-									0x05: CD-ROM or DVD-ROM
-									0x02: Hard drive without LBA
-									0x01: IDE TAPE
-									0x00: IDE FLOPPY */
-
-	u8		drive;			/* MASTER = 0xa0, SLAVE = 0xb0 */
-	u16	controller;		/* ATA controller on which the drive is */
+	u8 type;				/* 0xff: No drive
+						0x82: Hard drive using LBA (or LBA_48)
+						0x05: CD-ROM or DVD-ROM
+						0x02: Hard drive without LBA
+						0x01: IDE TAPE
+						0x00: IDE FLOPPY */
+	u8 drive;				/* MASTER = 0xa0, SLAVE = 0xb0 */
+	u16 controller;			/* ATA controller on which the drive is */
 
 	/* cyls, heads and sectors are initialized only if drive has type 0x02. */
-	u16	cyls;				/* Nb of cylinders */
-	u16	heads;			/* Nb of heads */
-	u16	sectors;			/* Nb of sectors per track */
+	u16 cyls;				/* Nb of cylinders */
+	u16 heads;			/* Nb of heads */
+	u16 sectors;			/* Nb of sectors per track */
 
-	u16	capabilities;
+	u16 capabilities;
 
-	unsigned long long	capacity;	/* Total number of sectors */
+	unsigned long long capacity;	/* Total number of sectors */
 
-	struct partition_t	partition[MAX_NB_PARTITIONS];
+	struct partition_t partition[MAX_NB_PARTITIONS];
 };
-
-
-
-
-
 
 struct ide_req_t {
-	struct ata_disk		*disk;
-	u32						cmd;
-	unsigned long long	sector;
-	u32						nb_sectors;
-	char						*buffer;
-	char						*tmp_buffer;
-	thread_num				sender;
-	u32						errors;
-	u32						nb_done;
-	struct ide_req_t		*next;
-	struct ide_req_t		*prev;
+	struct ata_disk *disk;
+	u32 cmd;
+	unsigned long long sector;
+	u32 nb_sectors;
+	char *buffer;
+	char *tmp_buffer;
+	thread_num sender;
+	u32 errors;
+	u32 nb_done;
+	struct ide_req_t *next;
+	struct ide_req_t *prev;
 };
-
-
-
-
-
 
 /* Strore controller information */
 struct ata_controller_t {
-	u16						io_base;			/* I/O base register */
-	u16						io_base2;		/* Alternate status register */
-	u8							irq;				/* ATA controller IRQ */
-	u8							install_interrupt_handler;
-	u16						nb;				/* To know controller number (0, 1, ...) */
-	interrupt_handler_t	*handler;
-	lock						controller_lock;
-	struct ide_req_t		*ide_req;		/* List with pending requests */
-	struct ide_req_t		*current_req;
-	struct ata_disk		drive[2];
+	u16 io_base;			/* I/O base register */
+	u16 io_base2;		/* Alternate status register */
+	u8 irq;				/* ATA controller IRQ */
+	u8 install_interrupt_handler;
+	u16 nb;				/* To know controller number (0, 1, ...) */
+	interrupt_handler_t *handler;
+	lock controller_lock;
+	struct ide_req_t *ide_req;		/* List with pending requests */
+	struct ide_req_t *current_req;
+	struct ata_disk	drive[2];
 };
-
-
-
-
-
 
 struct drive_id_t {
 	u16 config;				/* General configuration (obselete) */
@@ -326,9 +283,6 @@ struct drive_id_t {
 	u16 reserved[127];
 };
 
-
-
-
 struct partition_table_entry {	/* 16 bytes */
 	u8  boot;				/* Indicates if partition is bootable */
 	u8  begin_head;		/* Partition first head */
@@ -340,9 +294,6 @@ struct partition_table_entry {	/* 16 bytes */
 	u32 size;				/* Partition size (number of sectors) */
 };
 
-
-
-
 /* #pragma push(pack) seems not to work on FreeBSD... */
 struct partition_table_t {
 	u8 nop[446];
@@ -350,28 +301,17 @@ struct partition_table_t {
 	u16 magic_word;
 } __attribute__((packed));
 
-
-
-
 struct chs_t {
 	u16 cylinder;
 	u8  head;
 	u8  sector;
 };
 
-
-
-
-
-
 /* IDE drives commands */
 #define	WIN_READ			0x20
 #define	WIN_WRITE		0x30
 #define	ATA_IDENTIFY	0xEC
 #define	ATAPI_IDENTIFY	0xA1
-
-
-
 
 /* IDE I/O ports */
 #define	DATA_REG			0x00
@@ -385,9 +325,6 @@ struct chs_t {
 #define	STATUS_REG		0x07	/* Primary status */
 #define	CMD_REG			0x07
 
-
-
-
 /* Status register bits */
 #define	ERR_STAT		0x01	/* error register contains error information */
 #define	INDEX_STAT	0x02	/* disk index has just passed */
@@ -397,11 +334,6 @@ struct chs_t {
 #define	WRERR_STAT	0x20	/* Write fault */
 #define	READY_STAT	0x40	/* Drive is ready */
 #define	BUSY_STAT	0x80	/* Drive is busy */
-
-
-
-
-
 
 /* Global variables */
 extern struct ata_controller_t ata_controller[MAX_IDE_CONTROLLERS];
@@ -433,8 +365,6 @@ void	ide_wait (void);
 void	ide_write (thread_num sender, struct block_request *block_req);
 void	select_drive(struct ata_disk *disk);
 void	unexpected_interrupt (int controller_nb);
-
-
 
 /* Functions declared in ide_hd.c */
 unsigned long long read_native_max_address_ext (void);
