@@ -20,7 +20,7 @@ void entry(void) {
 
 	u32 code, i, j;
 	thread_num sender;
-	drivereg_request req;
+	drivereg_request req = { .ownfs = 0 };	// (the file systems look for theirs on its partitions)
 	struct block_request request;
 
 	#ifdef DISK_ATA_DEBUG
