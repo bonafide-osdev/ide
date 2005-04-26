@@ -66,8 +66,8 @@ void entry(void) {
 						printf_bochs("Registering ata%u-0:part%u (did=0x%x)\n", (unsigned)i, (unsigned)j, (unsigned)req.did);
 						dprintf("Registering ata%u-0:part%u (did=0x%x)\n", (unsigned)i, (unsigned)j, (unsigned)req.did);
 					#endif
-					send_ipc(vfs, CODE_vfs_add_drive, &req, sizeof(drivereg_request), NULL, 0);
-					send_ipc(vfs, CODE_vfs_detect_fs, &req.did, sizeof(req.did), NULL, 0);
+					send_ipc(vfs, VFS_dev_add_dev, &req, sizeof(drivereg_request), NULL, 0);
+					send_ipc(vfs, VFS_dev_detect_fs, &req.did, sizeof(req.did), NULL, 0);
 				}
 			}
 
@@ -78,8 +78,8 @@ void entry(void) {
 					#ifdef DISK_ATA_DEBUG
 						printf_bochs("Registering ata%u-1:part%u (did=0x%x)\n", (unsigned)i, (unsigned)j, (unsigned)req.did);
 					#endif
-					send_ipc(vfs, CODE_vfs_add_drive, &req, sizeof(drivereg_request), NULL, 0);
-					send_ipc(vfs, CODE_vfs_detect_fs, &req.did, sizeof(req.did), NULL, 0);
+					send_ipc(vfs, VFS_dev_add_dev, &req, sizeof(drivereg_request), NULL, 0);
+					send_ipc(vfs, VFS_dev_detect_fs, &req.did, sizeof(req.did), NULL, 0);
 				}
 			}
 		}
