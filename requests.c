@@ -229,10 +229,12 @@ on_error:
 
 
 
-/* (not written yet: says it failed, so the sender doesn't wait for ever) */
+/* (not written yet: takes the data, which follows the request (svn r723),
+ * and says it failed, so the sender doesn't wait for ever) */
 void ide_write (thread_num sender, struct block_request *block_req) {
 
 	(void)block_req;
+	receive_ipc_from(sender, NULL, NULL, 0, NULL, 0);
 	send_ipc(sender, 0, NULL, 0, NULL, 0);
 
 }
