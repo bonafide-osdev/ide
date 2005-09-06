@@ -103,9 +103,9 @@ void del_current_request (int controller_nb) {
 
 	/* The sender gets the sectors (code 1), or a failure (code 0) */
 	if (req->errors)
-		send_ipc(req->sender, 0, NULL, 0, NULL, 0);
+		post_ipc(req->sender, 0, NULL, 0, NULL, 0);
 	else
-		send_ipc(req->sender, 1, req->tmp_buffer, req->nb_sectors * 512, NULL, 0);
+		post_ipc(req->sender, 1, req->tmp_buffer, req->nb_sectors * 512, NULL, 0);
 
 	free(req->tmp_buffer);
 
@@ -140,7 +140,7 @@ void del_current_request (int controller_nb) {
  *
  * Read sectors from an IDE drive
  */
-void ide_read (thread_num sender, struct block_request *block_req) {
+void ide_read (pid_t sender, struct block_request *block_req) {
 
 	u32					controller, drive, part;
 	u32					res = -1;	/* (anything but 1 is a failure) */
@@ -149,8 +149,8 @@ void ide_read (thread_num sender, struct block_request *block_req) {
 
 
 	#ifdef DEBUG_IDE_READ
-		printf_bochs("ide_read(): sender=0x%x:0x%x request: did=0x%x 0x%x%08x nr=%u\n",
-						(unsigned)sender.pid, (unsigned)sender.tid, (unsigned)block_req->did,
+		printf_bochs("ide_read(): sender=0x%x request: did=0x%x 0x%x%08x nr=%u\n",
+						(unsigned)sender, (unsigned)block_req->did,
 						(unsigned)(block_req->sector >> 32), (unsigned)(block_req->sector & 0xffffffff),
 						(unsigned)block_req->nbsector);
 	#endif
@@ -217,7 +217,7 @@ void ide_read (thread_num sender, struct block_request *block_req) {
 	return;
 
 on_error:
-	send_ipc(sender, res, NULL, 0, NULL, 0);
+	post_ipc(sender, res, NULL, 0, NULL, 0);
 
 }
 
@@ -231,10 +231,11 @@ on_error:
 
 /* (not written yet: takes the data, which follows the request (svn r723),
  * and says it failed, so the sender doesn't wait for ever) */
-void ide_write (thread_num sender, struct block_request *block_req) {
+void ide_write (pid_t sender, struct block_request *block_req) {
 
 	(void)block_req;
-	receive_ipc_from(sender, NULL, NULL, 0, NULL, 0);
-	send_ipc(sender, 0, NULL, 0, NULL, 0);
+	struct ipc_mesg data = { .to = sender };
+	receive_ipc(&data);
+	post_ipc(sender, 0, NULL, 0, NULL, 0);
 
 }

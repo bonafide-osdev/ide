@@ -9,8 +9,7 @@
 
 /* Global variables */
 lock ide_lock = initial_lock;
-thread_num vfs;
-thread_num ata_main_thread;
+pid_t vfs;
 struct ata_controller_t ata_controller[MAX_IDE_CONTROLLERS];
 
 /*
@@ -18,8 +17,7 @@ struct ata_controller_t ata_controller[MAX_IDE_CONTROLLERS];
  */
 void entry(void) {
 
-	u32 code, i, j;
-	thread_num sender;
+	u32 i, j;
 	drivereg_request req = { .ownfs = 0 };	// (the file systems look for theirs on its partitions)
 	struct block_request request;
 
@@ -31,14 +29,11 @@ void entry(void) {
 
 	/* Global variables initialization */
 
-	ata_main_thread = who_am_i();
 	vfs = get_vfs();
-	// (the VFS only takes drives a process registers for itself)
-	req.device_handler = ata_main_thread;
 
 	#ifdef DISK_ATA_DEBUG
-		printf_bochs("ATA-DEBUG: We are process: 0x%x:0x%x, VFS is at 0x%x:0x%x\n",
-						(unsigned)ata_main_thread.pid, (unsigned)ata_main_thread.tid, (unsigned)vfs.pid, (unsigned)vfs.tid);
+		printf_bochs("ATA-DEBUG: We are process: 0x%x, VFS is at 0x%x\n",
+						(unsigned)find_ipc_name("DISK-ATA"), (unsigned)vfs);
 	#endif
 
 	/* Detects ATA/ATAPI drives and initializes ata_controller[] */
@@ -66,8 +61,8 @@ void entry(void) {
 						printf_bochs("Registering ata%u-0:part%u (did=0x%x)\n", (unsigned)i, (unsigned)j, (unsigned)req.did);
 						dprintf("Registering ata%u-0:part%u (did=0x%x)\n", (unsigned)i, (unsigned)j, (unsigned)req.did);
 					#endif
-					send_ipc(vfs, VFS_dev_add_dev, &req, sizeof(drivereg_request), NULL, 0);
-					send_ipc(vfs, VFS_dev_detect_fs, &req.did, sizeof(req.did), NULL, 0);
+					post_ipc(vfs, VFS_dev_add_dev, &req, sizeof(drivereg_request), NULL, 0);
+					post_ipc(vfs, VFS_dev_detect_fs, &req.did, sizeof(req.did), NULL, 0);
 				}
 			}
 
@@ -78,8 +73,8 @@ void entry(void) {
 					#ifdef DISK_ATA_DEBUG
 						printf_bochs("Registering ata%u-1:part%u (did=0x%x)\n", (unsigned)i, (unsigned)j, (unsigned)req.did);
 					#endif
-					send_ipc(vfs, VFS_dev_add_dev, &req, sizeof(drivereg_request), NULL, 0);
-					send_ipc(vfs, VFS_dev_detect_fs, &req.did, sizeof(req.did), NULL, 0);
+					post_ipc(vfs, VFS_dev_add_dev, &req, sizeof(drivereg_request), NULL, 0);
+					post_ipc(vfs, VFS_dev_detect_fs, &req.did, sizeof(req.did), NULL, 0);
 				}
 			}
 		}
@@ -93,8 +88,10 @@ void entry(void) {
 	#endif
 
 	while (1) {
-		receive_ipc(&sender, &code, &request, sizeof(struct block_request), NULL, 0);
-		switch (code) {
+		struct ipc_mesg ipc_in = { .to = INVALID_PID, .copy_data = &request, .copy_length = sizeof(struct block_request) };
+		receive_ipc(&ipc_in);
+		pid_t sender = ipc_in.to;
+		switch (ipc_in.message) {
 			case CODE_disk_read:
 				ide_read(sender, &request);
 				break;
@@ -107,9 +104,9 @@ void entry(void) {
 
 
 			default:
-				printf_bochs("ATA-DEBUG: Unknown code received (0x%x)\n", (unsigned)code);
+				printf_bochs("ATA-DEBUG: Unknown code received (0x%x)\n", (unsigned)ipc_in.message);
 				// (so the sender doesn't wait for ever)
-				send_ipc(sender, 0, NULL, 0, NULL, 0);
+				post_ipc(sender, 0, NULL, 0, NULL, 0);
 				break;
 		}
 	}

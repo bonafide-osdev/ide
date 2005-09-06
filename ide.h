@@ -95,7 +95,7 @@ struct ide_req_t {
 	u32 nb_sectors;
 	char *buffer;
 	char *tmp_buffer;
-	thread_num sender;
+	pid_t sender;
 	u32 errors;
 	u32 nb_done;
 	struct ide_req_t *next;
@@ -338,9 +338,8 @@ struct chs_t {
 /* Global variables */
 extern struct ata_controller_t ata_controller[MAX_IDE_CONTROLLERS];
 
-/* The driver's main thread, and the VFS it registers partitions with */
-extern thread_num ata_main_thread;
-extern thread_num vfs;
+/* The VFS the driver registers partitions with */
+extern pid_t vfs;
 extern lock ide_lock;
 
 
@@ -359,10 +358,10 @@ void	ide_detect (void);
 int	probe_controller(struct ata_controller_t *controller);
 void	ide_interrupt_handler (struct ata_controller_t *controller);
 void	add_request (struct ide_req_t *req);
-void	ide_read (thread_num sender, struct block_request *block_req);
+void	ide_read (pid_t sender, struct block_request *block_req);
 void	ide_send_command (struct ata_disk *disk, int cmd, unsigned long long sector, int nrsectors);
 void	ide_wait (void);
-void	ide_write (thread_num sender, struct block_request *block_req);
+void	ide_write (pid_t sender, struct block_request *block_req);
 void	select_drive(struct ata_disk *disk);
 void	unexpected_interrupt (int controller_nb);
 
