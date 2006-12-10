@@ -7,10 +7,7 @@
 
 
 
-#include "io.h"
-#include "os.h"
 #include "ide.h"
-#include "diag.h"
 
 
 
@@ -29,10 +26,6 @@ void ide_wait (void) {
 }
 
 
-
-
-
-
 /*
  * select_drive
  *
@@ -45,10 +38,6 @@ void select_drive (struct ata_disk *disk) {
 	ide_wait();
 
 }
-
-
-
-
 
 
 /*
@@ -73,10 +62,6 @@ u32 drive_busy (struct ata_disk *disk) {
 }
 
 
-
-
-
-
 /*
  * data_ready
  *
@@ -96,10 +81,6 @@ u32 data_ready (struct ata_disk *disk) {
 	return 0;
 
 }
-
-
-
-
 
 
 /*
@@ -123,14 +104,6 @@ u32 drive_ready (struct ata_disk *disk) {
 }
 
 
-
-
-
-
-
-
-
-
 /*
  * drive_error
  *
@@ -146,10 +119,6 @@ u8 drive_error (struct ata_disk *disk) {
 		return 0;
 
 }
-
-
-
-
 
 
 /*
@@ -180,14 +149,6 @@ void hd_log_to_chs (struct ata_disk *disk, int log, struct chs_t *chs) {
 }
 
 
-
-
-
-
-
-
-
-
 /*
  * ide_send_command
  *
@@ -199,7 +160,7 @@ void ide_send_command (struct ata_disk *disk, int cmd, unsigned long long sector
 
 
 	#ifdef DEBUG_IDE_SEND_COMMAND
-		printf_bochs("ide_send_command: cmd=%i, sector=0x%x%08x nrsectors=%i\n",
+		debug_printf("ide_send_command: cmd=%i, sector=0x%x%08x nrsectors=%i\n",
 						cmd, (unsigned)(sector >> 32), (unsigned)(sector & 0xffffffff), nrsectors);
 	#endif
 
@@ -211,11 +172,11 @@ void ide_send_command (struct ata_disk *disk, int cmd, unsigned long long sector
 
 		/* (an LBA48 drive takes LBA28 commands too, for the sectors they reach) */
 		if ((disk->capabilities & LBA_48) && (sector >> 28)) {
-			printf_bochs("ide_send_command: LBA_48 not supported yet\n");
+			debug_printf("ide_send_command: LBA_48 not supported yet\n");
 		}
 		else if (disk->capabilities & (LBA_28 | LBA_48)) {
 			#ifdef DEBUG_IDE_SEND_COMMAND
-				printf_bochs("ide_send_command: using LBA_28 (0x%x 0x%x 0x%x 0x%x)\n",
+				debug_printf("ide_send_command: using LBA_28 (0x%x 0x%x 0x%x 0x%x)\n",
 								(unsigned)(sector & 0xff), (unsigned)((sector >> 8) & 0xff),
 								(unsigned)((sector >> 16)  & 0xff), (unsigned)(((sector >> 24)  & 0x0f) | 0x40 | disk->drive));
 			#endif
@@ -227,26 +188,24 @@ void ide_send_command (struct ata_disk *disk, int cmd, unsigned long long sector
 		}
 		else {
 			#ifdef DEBUG_IDE_SEND_COMMAND
-				printf_bochs("ide_send_command: using CHS (not supported yet)\n");
+				debug_printf("ide_send_command: using CHS (not supported yet)\n");
 			#endif
 		}
 
 		#ifdef DEBUG_IDE_SEND_COMMAND
-			printf_bochs("ide_send_command: sending command (status=0x%x)\n", (unsigned)inportb(base + STATUS_REG));
+			debug_printf("ide_send_command: sending command (status=0x%x)\n", (unsigned)inportb(base + STATUS_REG));
 		#endif
 
 		switch (cmd) {
 
 			case CMD_READ:
-				grab_lock(&controller->controller_lock);
 				controller->handler = &CMD_READ_handler;
-				release_lock(&controller->controller_lock);
 				outportb(base + CMD_REG, WIN_READ);
 				break;
 
 
 			default:
-				printf_bochs("ide_send_command: Unknown command (%i)\n", cmd);
+				debug_printf("ide_send_command: Unknown command (%i)\n", cmd);
 				break;
 
 		}
@@ -254,7 +213,7 @@ void ide_send_command (struct ata_disk *disk, int cmd, unsigned long long sector
 	}
 	else {
 		#ifdef DEBUG_IDE_SEND_COMMAND
-			printf_bochs("ide_send_command: drive is busy and/or not ready (0x%x)\n", (unsigned)inportb(base + STATUS_REG));
+			debug_printf("ide_send_command: drive is busy and/or not ready (0x%x)\n", (unsigned)inportb(base + STATUS_REG));
 		#endif
 	}
 }

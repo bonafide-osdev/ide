@@ -15,9 +15,6 @@
 #include "ide.h"
 
 
-
-
-
 /* Functions declarations */
 static void	check_hpa (struct ata_disk *disk, struct drive_id_t *drive_id);
 static int	hpa_support (struct drive_id_t *drive_id);
@@ -77,7 +74,7 @@ static void print_info (struct ata_disk *disk, struct drive_id_t *drive_id) {
 		default:   type = 4; break;
 	}
 
-	dprintf("ata%i-%s: %s %s, %s"	, (int)disk->controller
+	debug_printf("ata%i-%s: %s %s, %s"	, (int)disk->controller
 											, drive[(disk->drive == 0xa0) ? 1 : 0]
 											, &drive_id->model[0]
 											, &drive_id->model[old_i]
@@ -88,37 +85,29 @@ static void print_info (struct ata_disk *disk, struct drive_id_t *drive_id) {
 		// (lib's printf has no 64 bit numbers: a 32-bit number of MB is enough)
 		tmp_capacity = (unsigned)(((disk->capacity * 512) / 1000) / 1000);
 		if (tmp_capacity > 1000)
-			dprintf(" (%u.%03u GB)", tmp_capacity / 1000, tmp_capacity % 1000);
+			debug_printf(" (%u.%03u GB)", tmp_capacity / 1000, tmp_capacity % 1000);
 		else
-			dprintf(" (%u MB)", tmp_capacity);
+			debug_printf(" (%u MB)", tmp_capacity);
 
 		if (disk->capabilities & LBA_48)
-			dprintf(" using LBA48");
+			debug_printf(" using LBA48");
 		else if (disk->capabilities & LBA_28)
-			dprintf(" using LBA28");
+			debug_printf(" using LBA28");
 		else
-			dprintf(" using CHS=%i/%i/%i", (int)disk->cyls, (int)disk->heads, (int)disk->sectors);
+			debug_printf(" using CHS=%i/%i/%i", (int)disk->cyls, (int)disk->heads, (int)disk->sectors);
 	}
 
 	/* (in 512 byte sectors) */
 	if (drive_id->buf_size)
-		dprintf(", %iKB cache", drive_id->buf_size / 2);
+		debug_printf(", %iKB cache", drive_id->buf_size / 2);
 
-	dprintf("\n");
+	debug_printf("\n");
 
 	#ifdef DEBUG_IDE_DETECT
-		dprintf("ATA-DEBUG: max_mulsect=%i (capacity=%u)\n", drive_id->max_mulsect, (unsigned)disk->capacity);
+		debug_printf("ATA-DEBUG: max_mulsect=%i (capacity=%u)\n", drive_id->max_mulsect, (unsigned)disk->capacity);
 	#endif
 
 }
-
-
-
-
-
-
-
-
 
 
 /*
@@ -168,14 +157,6 @@ static int lba_capacity_is_ok (struct drive_id_t *drive_id) {
 }
 
 
-
-
-
-
-
-
-
-
 /*
  * check_hpa()
  */
@@ -222,10 +203,6 @@ static void check_hpa (struct ata_disk *disk, struct drive_id_t *drive_id) {
 }
 
 
-
-
-
-
 /*
  * hpa_support()
  */
@@ -239,10 +216,6 @@ static int hpa_support (struct drive_id_t *drive_id) {
 }
 
 
-
-
-
-
 /*
  * lba48_support()
  */
@@ -254,10 +227,6 @@ static int lba48_support (struct drive_id_t *drive_id) {
 		return 0;
 
 }
-
-
-
-
 
 
 /*
@@ -302,14 +271,6 @@ static void ide_hd_init_size (struct ata_disk *disk, struct drive_id_t *drive_id
 }
 
 
-
-
-
-
-
-
-
-
 /*
  * extended_part
  *
@@ -329,12 +290,12 @@ static void extended_part (struct ata_disk *disk, u32 begin, u32 part) {
 
 
 	#ifdef DEBUG_IDE_PART
-		printf_bochs("Entering extended_part() with begin=%u, part=%u\n", (unsigned)begin, (unsigned)part);
+		debug_printf("Entering extended_part() with begin=%u, part=%u\n", (unsigned)begin, (unsigned)part);
 	#endif
 
 	tmp = malloc(512);
 	if (tmp == NULL) {
-		dprintf("Not enough memory\n");
+		debug_printf("Not enough memory\n");
 		return;
 	}
 
@@ -365,7 +326,7 @@ static void extended_part (struct ata_disk *disk, u32 begin, u32 part) {
 		}
 	}
 	else {
-		dprintf("\nextended_part: cannot read sector %u (0x%x, 0x%x)\n",
+		debug_printf("\nextended_part: cannot read sector %u (0x%x, 0x%x)\n",
 					(unsigned)begin, inportb(base + STATUS_REG), inportb(base + ERR_REG));
 		free(tmp);
 		return;
@@ -376,7 +337,7 @@ static void extended_part (struct ata_disk *disk, u32 begin, u32 part) {
 
 	/* Verify 'magic word' to know if the partition table is valid */
 	if (partition_table->magic_word != 0xaa55)
-		 dprintf("!");
+		 debug_printf("!");
 
 	for (i = 0 ; i < 4 ; i++) {
 		switch (partition_table->entry[i].type) {
@@ -387,9 +348,9 @@ static void extended_part (struct ata_disk *disk, u32 begin, u32 part) {
 					disk->partition[ext_no].type  = partition_table->entry[i].type;
 					disk->partition[ext_no].begin = partition_table->entry[i].dist_sec + begin;
 					disk->partition[ext_no].size  = partition_table->entry[i].size;
-					dprintf("part%i ", ext_no);
+					debug_printf("part%i ", ext_no);
 					#ifdef DEBUG_IDE_PART
-						printf_bochs("part%u: type=0x%x, dist_sec=%u, size=%u\n", (unsigned)i,
+						debug_printf("part%u: type=0x%x, dist_sec=%u, size=%u\n", (unsigned)i,
 										partition_table->entry[i].type,
 										(unsigned)partition_table->entry[i].dist_sec,
 										(unsigned)partition_table->entry[i].size);
@@ -401,14 +362,6 @@ static void extended_part (struct ata_disk *disk, u32 begin, u32 part) {
 
 	free(tmp);
 }
-
-
-
-
-
-
-
-
 
 
 /*
@@ -425,11 +378,11 @@ static void partition_check (struct ata_disk *disk) {
 	struct partition_table_t *partition_table;
 
 
-	dprintf(" Partition check: ");
+	debug_printf(" Partition check: ");
 
 	tmp = malloc(512);
 	if (tmp == NULL) {
-		dprintf("Not enough memory\n");
+		debug_printf("Not enough memory\n");
 		return;
 	}
 
@@ -449,7 +402,7 @@ static void partition_check (struct ata_disk *disk) {
 	}
 	else {
 		/* (tmp hasn't moved: free it as it is) */
-		dprintf("cannot read sector partition table\n");
+		debug_printf("cannot read sector partition table\n");
 		free(tmp);
 		return;
 	}
@@ -462,28 +415,28 @@ static void partition_check (struct ata_disk *disk) {
 		for (i = 0 ; i < 4 ; i++) {
 			if (partition_table->entry[i].type != 0) {
 				#ifdef DEBUG_IDE_PART
-					printf_bochs("part%u: type=0x%x, dist_sec=%u, size=%u\n", (unsigned)i,
+					debug_printf("part%u: type=0x%x, dist_sec=%u, size=%u\n", (unsigned)i,
 									partition_table->entry[i].type,
 									(unsigned)partition_table->entry[i].dist_sec,
 									(unsigned)partition_table->entry[i].size);
 				#endif
-				dprintf("part%i ", i);
+				debug_printf("part%i ", i);
 
 				switch (partition_table->entry[i].type) {
-					case 0x05:  dprintf("< ");
+					case 0x05:  debug_printf("< ");
 									extended_part(disk, partition_table->entry[i].dist_sec, partition_table->entry[i].dist_sec);
-									dprintf("> ");
+									debug_printf("> ");
 									break;
-					case 0x0f:  dprintf("< ");
+					case 0x0f:  debug_printf("< ");
 									extended_part(disk, partition_table->entry[i].dist_sec, partition_table->entry[i].dist_sec);
-									dprintf("> ");
+									debug_printf("> ");
 									break;
 					default:
 									disk->partition[i].type  = partition_table->entry[i].type;
 									disk->partition[i].begin = partition_table->entry[i].dist_sec;
 									disk->partition[i].size  = partition_table->entry[i].size;
 									#ifdef DEBUG_IDE_PART
-									printf_bochs("part%u: type=0x%x, dist_sec=%u, size=%u\n", (unsigned)i,
+									debug_printf("part%u: type=0x%x, dist_sec=%u, size=%u\n", (unsigned)i,
 													partition_table->entry[i].type,
 													(unsigned)partition_table->entry[i].dist_sec,
 													(unsigned)partition_table->entry[i].size);
@@ -495,23 +448,15 @@ static void partition_check (struct ata_disk *disk) {
 		}
 	}
 	else {
-		dprintf("Invalid signature (0x%x)", partition_table->magic_word);
+		debug_printf("Invalid signature (0x%x)", partition_table->magic_word);
 	}
 
-	dprintf("\n");
+	debug_printf("\n");
 
 	free(tmp);
 	return;
 
 }
-
-
-
-
-
-
-
-
 
 
 /*
@@ -555,14 +500,6 @@ static void ide_init (int command, struct ata_disk *disk, struct drive_id_t *dri
 }
 
 
-
-
-
-
-
-
-
-
 /*
  * detect_drive
  *
@@ -576,7 +513,7 @@ static void detect_drive (struct ata_disk *disk) {
 
 	drive_id = malloc(sizeof(struct drive_id_t));
 	if (drive_id == NULL) {
-		printf_bochs("DISK-ATA: not enough memory !!!\n");
+		debug_printf("DISK-ATA: not enough memory !!!\n");
 		return;
 	}
 
@@ -611,14 +548,14 @@ static void detect_drive (struct ata_disk *disk) {
 				}
 				else {
 					#ifdef DEBUG_IDE_DETECT
-						dprintf("ATA-DEBUG: drive is still busy !!!\n");
+						debug_printf("ATA-DEBUG: drive is still busy !!!\n");
 					#endif
 				}
 			}
 		}
 		else {
 			#ifdef DISK_ATA_DEBUG
-				dprintf("ATA-DEBUG: drive is still busy !!!\n");
+				debug_printf("ATA-DEBUG: drive is still busy !!!\n");
 			#endif
 		}
 	}
@@ -626,14 +563,6 @@ static void detect_drive (struct ata_disk *disk) {
 	free(drive_id);
 
 }
-
-
-
-
-
-
-
-
 
 
 /*
@@ -650,7 +579,7 @@ int probe_controller(struct ata_controller_t *controller) {
 	if (controller->io_base == 0) return 0;
 
 	#ifdef DEBUG_IDE_DETECT
-		printf_bochs("DISK-ATA: Trying to find an IDE controller at 0x%x...\n",
+		debug_printf("DISK-ATA: Trying to find an IDE controller at 0x%x...\n",
 						(unsigned)controller->io_base);
 	#endif
 
@@ -668,7 +597,7 @@ inportb(0x1f3));*/
 	res1 = inportb(controller->io_base + NRSECT_REG);
 	res2 = inportb(controller->io_base + SECTOR_REG);
 
-	printf("res1=0x%x, res2=0x%x\n", (unsigned)res1, (unsigned)res2);
+	debug_printf("res1=0x%x, res2=0x%x\n", (unsigned)res1, (unsigned)res2);
 
 	if ((res1 == 0x55) && (res2 == 0xaa))
 		return 1;
@@ -678,14 +607,6 @@ inportb(0x1f3));*/
 }
 
 
-
-
-
-
-
-
-
-
 void ide_detect (void) {
 
 	int i;
@@ -693,16 +614,12 @@ void ide_detect (void) {
 
 	/* We first initialize the 'ata_controller' array with default values*/
 
-	grab_ioports(0x1f0 ,8); grab_ioports(0x3f6 ,1);
-	grab_ioports(0x170 ,8); grab_ioports(0x376 ,1);
-
 	for (i = 0 ; i < MAX_IDE_CONTROLLERS ; i++)
 		memset(&ata_controller[i], 0, sizeof(struct ata_controller_t));
 
 	for (i = 0 ; i < MAX_IDE_CONTROLLERS ; i++) {
 		ata_controller[i].nb      = i;
 		ata_controller[i].io_base = 0;
-		ata_controller[i].controller_lock = initial_lock;
 	}
 
 	/* Standard IDE controllers */
@@ -759,20 +676,20 @@ void ide_detect (void) {
 	}*/
 
 	#ifdef DEBUG_IDE_DETECT
-		printf_bochs("ATA-DEBUG: Searching for drives on ata0-0\n");
+		debug_printf("ATA-DEBUG: Searching for drives on ata0-0\n");
 	#endif
 	detect_drive(&ata_controller[0].drive[MASTER]);
 	#ifdef DEBUG_IDE_DETECT
-		printf_bochs("ATA-DEBUG: Searching for drives on ata0-1\n");
+		debug_printf("ATA-DEBUG: Searching for drives on ata0-1\n");
 	#endif
 	detect_drive(&ata_controller[0].drive[SLAVE]);
 
 	#ifdef DEBUG_IDE_DETECT
-		printf_bochs("ATA-DEBUG: Searching for drives on ata1-0\n");
+		debug_printf("ATA-DEBUG: Searching for drives on ata1-0\n");
 	#endif
 	detect_drive(&ata_controller[1].drive[MASTER]);
 	#ifdef DEBUG_IDE_DETECT
-		printf_bochs("ATA-DEBUG: Searching for drives on ata1-1\n");
+		debug_printf("ATA-DEBUG: Searching for drives on ata1-1\n");
 	#endif
 	detect_drive(&ata_controller[1].drive[SLAVE]);
 

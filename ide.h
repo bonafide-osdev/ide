@@ -8,21 +8,12 @@
 
 
 
-#include "io.h"
-#include "os.h"
-#include "diag.h"
-#include "vfs/vfs.h"
-#include "block.h"
-#include "errno.h"
-#include "locks.h"
-#include "types.h"
-#include "malloc.h"
+#include "extra/io.h"
+#include "extra/diag.h"
+#include "os/os.h"
+#include "stdio.h"
+#include "stdlib.h"
 #include "string.h"
-#include "threads.h"
-
-
-
-
 
 /* (qemu needs the longer wait: with 1000 polls the sector reads fail) */
 /* #define USE_BOCHS			1 */
@@ -95,7 +86,6 @@ struct ide_req_t {
 	u32 nb_sectors;
 	char *buffer;
 	char *tmp_buffer;
-	pid_t sender;
 	u32 errors;
 	u32 nb_done;
 	struct ide_req_t *next;
@@ -110,7 +100,6 @@ struct ata_controller_t {
 	u8 install_interrupt_handler;
 	u16 nb;				/* To know controller number (0, 1, ...) */
 	interrupt_handler_t *handler;
-	lock controller_lock;
 	struct ide_req_t *ide_req;		/* List with pending requests */
 	struct ide_req_t *current_req;
 	struct ata_disk	drive[2];
@@ -338,9 +327,6 @@ struct chs_t {
 /* Global variables */
 extern struct ata_controller_t ata_controller[MAX_IDE_CONTROLLERS];
 
-/* The VFS the driver registers partitions with */
-extern pid_t vfs;
-extern lock ide_lock;
 
 
 
@@ -358,10 +344,8 @@ void	ide_detect (void);
 int	probe_controller(struct ata_controller_t *controller);
 void	ide_interrupt_handler (struct ata_controller_t *controller);
 void	add_request (struct ide_req_t *req);
-void	ide_read (pid_t sender, struct block_request *block_req);
 void	ide_send_command (struct ata_disk *disk, int cmd, unsigned long long sector, int nrsectors);
 void	ide_wait (void);
-void	ide_write (pid_t sender, struct block_request *block_req);
 void	select_drive(struct ata_disk *disk);
 void	unexpected_interrupt (int controller_nb);
 

@@ -7,20 +7,7 @@
  *
  */
 
-#include "io.h"
-#include "os.h"
 #include "ide.h"
-#include "diag.h"
-#include "vfs/vfs.h"
-#include "block.h"
-#include "locks.h"
-#include "types.h"
-#include "malloc.h"
-#include "threads.h"
-
-
-
-
 
 
 /*
@@ -58,25 +45,19 @@ void CMD_READ_handler (int controller_nb) {
 			}
 		}
 		else {
-			printf_bochs("IDE: CMD_READ_handler: no data !!!\n");
+			debug_printf("IDE: CMD_READ_handler: no data !!!\n");
 			/* (the request fails, rather than waiting for ever) */
 			req->errors++;
 			del_current_request(controller_nb);
 		}
 	}
 	else {
-		printf_bochs("IDE: CMD_READ_handler: ERROR (0x%x)!!!\n", (unsigned)inportb(controller->io_base + ERR_REG));
+		debug_printf("IDE: CMD_READ_handler: ERROR (0x%x)!!!\n", (unsigned)inportb(controller->io_base + ERR_REG));
 		/* (the request fails, rather than waiting for ever) */
 		req->errors++;
 		del_current_request(controller_nb);
 	}
 }
-
-
-
-
-
-
 
 
 /*
@@ -87,11 +68,7 @@ void unexpected_interrupt (int controller_nb) {
 
 	controller = &ata_controller[controller_nb];
 
-	dprintf("\nUnexpected IRQ %i from controller ata%i STATUS_REQ=0x%x ERR_REG=0x%x\n",
-				(int)controller->irq, (int)controller->nb,
-				(unsigned)inportb(controller->io_base + STATUS_REG), (unsigned)inportb(controller->io_base + ERR_REG));
-
-	printf_bochs("\nUnexpected IRQ %i from controller ata%i STATUS_REQ=0x%x ERR_REG=0x%x\n",
+	debug_printf("\nUnexpected IRQ %i from controller ata%i STATUS_REQ=0x%x ERR_REG=0x%x\n",
 				(int)controller->irq, (int)controller->nb,
 				(unsigned)inportb(controller->io_base + STATUS_REG), (unsigned)inportb(controller->io_base + ERR_REG));
 
@@ -106,7 +83,10 @@ void ide_interrupt_handler (struct ata_controller_t *controller) {
 	irq = controller->irq;
 
 	while (1) {
-		wait_for_irq(irq);
+		if (!wait_irq(irq)) {
+			debug_printf("IDE: can't wait for IRQ %i\n", (int)irq);
+			return;
+		}
 		controller->handler(controller->nb);
 	}
 
