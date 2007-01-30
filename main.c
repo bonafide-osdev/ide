@@ -30,4 +30,8 @@ void entry(void) {
 
 	/* (the vfs can't be told about them yet, so nobody can ask for anything) */
 	debug_printf("IDE: finished looking\n");
+
+	while (1) {
+		yield(); /* (loader and devmgr have caps for it, so it can't end) */
+	}
 }
