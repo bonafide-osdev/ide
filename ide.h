@@ -10,7 +10,7 @@
 
 #include "extra/io.h"
 #include "extra/diag.h"
-#include "os/os.h"
+#include "sys/os.h"
 #include "stdio.h"
 #include "stdlib.h"
 #include "string.h"
