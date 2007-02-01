@@ -13,7 +13,7 @@ struct ata_controller_t ata_controller[MAX_IDE_CONTROLLERS];
 /*
  * Entry point
  */
-void entry(void) {
+int main(void) {
 
 	u32 i;
 
