@@ -17,19 +17,19 @@ int main(void) {
 
 	u32 i;
 
-	debug_printf("IDE: started\n");
+	printf("IDE: started\n");
 
 	/* Detects ATA/ATAPI drives and initializes ata_controller[] */
 	ide_detect();
 
 	for (i = 0 ; i < MAX_IDE_CONTROLLERS ; i++) {
 		if (ata_controller[i].install_interrupt_handler) {
-			debug_printf("IDE: ata%i: base=0x%x, IRQ=%i\n", (int)i, (unsigned)ata_controller[i].io_base, (int)ata_controller[i].irq);
+			printf("IDE: ata%i: base=0x%x, IRQ=%i\n", (int)i, (unsigned)ata_controller[i].io_base, (int)ata_controller[i].irq);
 		}
 	}
 
 	/* (the vfs can't be told about them yet, so nobody can ask for anything) */
-	debug_printf("IDE: finished looking\n");
+	printf("IDE: finished looking\n");
 
 	while (1) {
 		yield(); /* (loader and devmgr have caps for it, so it can't end) */

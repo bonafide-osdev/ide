@@ -26,7 +26,7 @@ void add_request (struct ide_req_t *req) {
 	ide_req = controller->ide_req;
 
 	#ifdef DEBUG_IDE_REQUEST
-		debug_printf("add_request: ide_req=0x%x current_req=0x%x req=0x%x\n",
+		printf("add_request: ide_req=0x%x current_req=0x%x req=0x%x\n",
 					(unsigned)(pointer)ide_req, (unsigned)(pointer)controller->current_req, (unsigned)(pointer)req);
 	#endif
 
@@ -65,13 +65,13 @@ void del_current_request (int controller_nb) {
 	req = controller->current_req;
 
 	if (!req) {
-		debug_printf("del_current_request: WARNING: no current_req !!!\n");
+		printf("del_current_request: WARNING: no current_req !!!\n");
 		controller->handler = &unexpected_interrupt;
 		return;
 	}
 
 	#ifdef DEBUG_IDE_REQUEST
-		debug_printf("del_current_request: ide_req=0x%x current_req=0x%x req=0x%x req->next=0x%x\n",
+		printf("del_current_request: ide_req=0x%x current_req=0x%x req=0x%x req->next=0x%x\n",
 		(unsigned)(pointer)controller->ide_req, (unsigned)(pointer)controller->current_req, (unsigned)(pointer)req,
 		(unsigned)(pointer)req->next);
 	#endif

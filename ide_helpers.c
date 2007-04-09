@@ -160,7 +160,7 @@ void ide_send_command (struct ata_disk *disk, int cmd, unsigned long long sector
 
 
 	#ifdef DEBUG_IDE_SEND_COMMAND
-		debug_printf("ide_send_command: cmd=%i, sector=0x%x%08x nrsectors=%i\n",
+		printf("ide_send_command: cmd=%i, sector=0x%x%08x nrsectors=%i\n",
 						cmd, (unsigned)(sector >> 32), (unsigned)(sector & 0xffffffff), nrsectors);
 	#endif
 
@@ -172,11 +172,11 @@ void ide_send_command (struct ata_disk *disk, int cmd, unsigned long long sector
 
 		/* (an LBA48 drive takes LBA28 commands too, for the sectors they reach) */
 		if ((disk->capabilities & LBA_48) && (sector >> 28)) {
-			debug_printf("ide_send_command: LBA_48 not supported yet\n");
+			printf("ide_send_command: LBA_48 not supported yet\n");
 		}
 		else if (disk->capabilities & (LBA_28 | LBA_48)) {
 			#ifdef DEBUG_IDE_SEND_COMMAND
-				debug_printf("ide_send_command: using LBA_28 (0x%x 0x%x 0x%x 0x%x)\n",
+				printf("ide_send_command: using LBA_28 (0x%x 0x%x 0x%x 0x%x)\n",
 								(unsigned)(sector & 0xff), (unsigned)((sector >> 8) & 0xff),
 								(unsigned)((sector >> 16)  & 0xff), (unsigned)(((sector >> 24)  & 0x0f) | 0x40 | disk->drive));
 			#endif
@@ -188,12 +188,12 @@ void ide_send_command (struct ata_disk *disk, int cmd, unsigned long long sector
 		}
 		else {
 			#ifdef DEBUG_IDE_SEND_COMMAND
-				debug_printf("ide_send_command: using CHS (not supported yet)\n");
+				printf("ide_send_command: using CHS (not supported yet)\n");
 			#endif
 		}
 
 		#ifdef DEBUG_IDE_SEND_COMMAND
-			debug_printf("ide_send_command: sending command (status=0x%x)\n", (unsigned)inportb(base + STATUS_REG));
+			printf("ide_send_command: sending command (status=0x%x)\n", (unsigned)inportb(base + STATUS_REG));
 		#endif
 
 		switch (cmd) {
@@ -205,7 +205,7 @@ void ide_send_command (struct ata_disk *disk, int cmd, unsigned long long sector
 
 
 			default:
-				debug_printf("ide_send_command: Unknown command (%i)\n", cmd);
+				printf("ide_send_command: Unknown command (%i)\n", cmd);
 				break;
 
 		}
@@ -213,7 +213,7 @@ void ide_send_command (struct ata_disk *disk, int cmd, unsigned long long sector
 	}
 	else {
 		#ifdef DEBUG_IDE_SEND_COMMAND
-			debug_printf("ide_send_command: drive is busy and/or not ready (0x%x)\n", (unsigned)inportb(base + STATUS_REG));
+			printf("ide_send_command: drive is busy and/or not ready (0x%x)\n", (unsigned)inportb(base + STATUS_REG));
 		#endif
 	}
 }
