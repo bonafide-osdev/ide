@@ -32,6 +32,11 @@ int main(void) {
 	printf("IDE: finished looking\n");
 
 	while (1) {
-		yield(); /* (loader and devmgr have caps for it, so it can't end) */
+		/* (loader and devmgr have caps for it, so it can't end) */
+		cap_id from = { CAP_ALL };
+		char message;
+		if(ipc_recv(&from, &message, sizeof(message), NULL, 0, true) == 0){
+			yield();
+		}
 	}
 }
