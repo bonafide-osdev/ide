@@ -14,6 +14,7 @@
 #include "stdio.h"
 #include "stdlib.h"
 #include "string.h"
+#include "devmgr/devmgr.h"
 
 /* (qemu needs the longer wait: with 1000 polls the sector reads fail) */
 /* #define USE_BOCHS			1 */
@@ -34,8 +35,7 @@
 #define MASTER	0
 #define SLAVE	1
 
-#define MAX_NB_PARTITIONS		10
-#define MAX_IDE_CONTROLLERS	2
+#define TABLE_PARTITIONS	4	/* How many a partition table has */
 
 /* Disk capabilities */
 #define DWORD_IO		1
@@ -76,7 +76,10 @@ struct ata_disk {
 
 	unsigned long long capacity;	/* Total number of sectors */
 
-	struct partition_t partition[MAX_NB_PARTITIONS];
+	/* The first 4 are the partition table's (type 0: there isn't one), and
+	 * the rest are in the extended partition */
+	struct partition_t *partition;
+	size_t partition_c;
 };
 
 struct ide_req_t {
@@ -325,7 +328,11 @@ struct chs_t {
 #define	BUSY_STAT	0x80	/* Drive is busy */
 
 /* Global variables */
-extern struct ata_controller_t ata_controller[MAX_IDE_CONTROLLERS];
+struct ata_system {
+	struct ata_controller_t **controller;
+	size_t controller_c;
+};
+extern struct ata_system *a_system;
 
 
 
@@ -340,7 +347,7 @@ u32	drive_busy (struct ata_disk *disk);
 u32	drive_ready (struct ata_disk *disk);
 u8		drive_error (struct ata_disk *disk);
 void	hd_log_to_chs (struct ata_disk *disk, int log, struct chs_t *chs);
-void	ide_detect (void);
+bool	ide_detect (void);
 int	probe_controller(struct ata_controller_t *controller);
 void	ide_interrupt_handler (struct ata_controller_t *controller);
 void	add_request (struct ide_req_t *req);
@@ -352,3 +359,7 @@ void	unexpected_interrupt (int controller_nb);
 /* Functions declared in ide_hd.c */
 unsigned long long read_native_max_address_ext (void);
 u32 read_native_max_address (void);
+
+/* Functions declared in system.c */
+bool init_system (void);
+bool add_controller (u16 io_base, u16 io_base2, u8 irq);

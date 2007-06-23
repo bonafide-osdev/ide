@@ -33,7 +33,7 @@ void ide_wait (void) {
  */
 void select_drive (struct ata_disk *disk) {
 
-	outportb(ata_controller[disk->controller].io_base + DRIVE_HEAD_REG, disk->drive);
+	outportb(a_system->controller[disk->controller]->io_base + DRIVE_HEAD_REG, disk->drive);
 
 	ide_wait();
 
@@ -53,7 +53,7 @@ u32 drive_busy (struct ata_disk *disk) {
 	select_drive(disk);
 
 	for (i = 1 ; i <= WAIT_TIMEOUT ; i++) {
-		if (!(inportb(ata_controller[disk->controller].io_base + STATUS_REG) & BUSY_STAT))
+		if (!(inportb(a_system->controller[disk->controller]->io_base + STATUS_REG) & BUSY_STAT))
 			return 0;
 	}
 
@@ -74,7 +74,7 @@ u32 data_ready (struct ata_disk *disk) {
 	select_drive(disk);
 
 	for (i = 1 ; i <= WAIT_TIMEOUT ; i++) {
-		if ((inportb(ata_controller[disk->controller].io_base + STATUS_REG) & (DRQ_STAT |BUSY_STAT)) == DRQ_STAT)
+		if ((inportb(a_system->controller[disk->controller]->io_base + STATUS_REG) & (DRQ_STAT |BUSY_STAT)) == DRQ_STAT)
 			return 1;
 	}
 
@@ -95,7 +95,7 @@ u32 drive_ready (struct ata_disk *disk) {
 	select_drive(disk);
 
 	for (i = 1 ; i <= WAIT_TIMEOUT ; i++) {
-		if (inportb(ata_controller[disk->controller].io_base + STATUS_REG) & (READY_STAT))
+		if (inportb(a_system->controller[disk->controller]->io_base + STATUS_REG) & (READY_STAT))
 			return 1;
 	}
 
@@ -113,7 +113,7 @@ u8 drive_error (struct ata_disk *disk) {
 
 	select_drive(disk);
 
-	if (inportb(ata_controller[disk->controller].io_base + STATUS_REG) & ERR_STAT)
+	if (inportb(a_system->controller[disk->controller]->io_base + STATUS_REG) & ERR_STAT)
 		return 1;
 	else
 		return 0;
@@ -155,7 +155,7 @@ void hd_log_to_chs (struct ata_disk *disk, int log, struct chs_t *chs) {
  */
 void ide_send_command (struct ata_disk *disk, int cmd, unsigned long long sector, int nrsectors) {
 
-	u16							base = ata_controller[disk->controller].io_base;
+	u16							base = a_system->controller[disk->controller]->io_base;
 	struct ata_controller_t	*controller;
 
 
@@ -164,7 +164,7 @@ void ide_send_command (struct ata_disk *disk, int cmd, unsigned long long sector
 						cmd, (unsigned)(sector >> 32), (unsigned)(sector & 0xffffffff), nrsectors);
 	#endif
 
-	controller = &ata_controller[disk->controller];
+	controller = a_system->controller[disk->controller];
 
 	select_drive(disk);
 

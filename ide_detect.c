@@ -21,14 +21,6 @@ static int	hpa_support (struct drive_id_t *drive_id);
 static int	lba48_support (struct drive_id_t *drive_id);
 static int	lba_capacity_is_ok (struct drive_id_t *drive_id);
 
-
-
-
-int ext_no = 4;
-
-
-
-
 /*
  * print_info()
  *
@@ -277,13 +269,30 @@ static void ide_hd_init_size (struct ata_disk *disk, struct drive_id_t *drive_id
  * Register some informations about extended partitions
  *
  */
+/* Room for one more partition (NULL: there isn't) */
+static struct partition_t *add_partition (struct ata_disk *disk) {
+
+	struct partition_t *all = realloc(disk->partition, sizeof(struct partition_t) * (disk->partition_c + 1));
+
+	if (all == NULL) {
+		printf("Not enough memory\n");
+		return NULL;
+	}
+	disk->partition = all;
+	memset(&all[disk->partition_c], 0, sizeof(struct partition_t));
+	return &all[disk->partition_c++];
+}
+
+#define MAX_TABLES	64	/* (a bad disk's could go round in a circle) */
+
 /* begin: this table's sector; part: where the extended partition starts
-   (the next table is relative to that, a partition to its own table) */
-static void extended_part (struct ata_disk *disk, u32 begin, u32 part) {
+   (the next table is relative to that, a partition to its own table);
+   table: how many tables there have been */
+static void extended_part (struct ata_disk *disk, u32 begin, u32 part, int table) {
 
 	u32				i;
 	u16				*tmp;
-	u16				base = ata_controller[disk->controller].io_base;
+	u16				base = a_system->controller[disk->controller]->io_base;
 	u8					cyl_LSB, cyl_MSB;
 	struct chs_t	chs;
 	struct partition_table_t *partition_table;
@@ -292,6 +301,11 @@ static void extended_part (struct ata_disk *disk, u32 begin, u32 part) {
 	#ifdef DEBUG_IDE_PART
 		printf("Entering extended_part() with begin=%u, part=%u\n", (unsigned)begin, (unsigned)part);
 	#endif
+
+	if (table > MAX_TABLES) {
+		printf("Too many partition tables\n");
+		return;
+	}
 
 	tmp = malloc(512);
 	if (tmp == NULL) {
@@ -341,21 +355,23 @@ static void extended_part (struct ata_disk *disk, u32 begin, u32 part) {
 
 	for (i = 0 ; i < 4 ; i++) {
 		switch (partition_table->entry[i].type) {
-			case 0x05: extended_part(disk, partition_table->entry[i].dist_sec + part, part); break;
-			case 0x0f: extended_part(disk, partition_table->entry[i].dist_sec + part, part); break;
+			case 0x05: extended_part(disk, partition_table->entry[i].dist_sec + part, part, table + 1); break;
+			case 0x0f: extended_part(disk, partition_table->entry[i].dist_sec + part, part, table + 1); break;
 			default:
-				if (partition_table->entry[i].type != 0 && ext_no < MAX_NB_PARTITIONS) {
-					disk->partition[ext_no].type  = partition_table->entry[i].type;
-					disk->partition[ext_no].begin = partition_table->entry[i].dist_sec + begin;
-					disk->partition[ext_no].size  = partition_table->entry[i].size;
-					printf("part%i ", ext_no);
+				if (partition_table->entry[i].type != 0) {
+					struct partition_t *p = add_partition(disk);
+					if (p == NULL)
+						break;
+					p->type  = partition_table->entry[i].type;
+					p->begin = partition_table->entry[i].dist_sec + begin;
+					p->size  = partition_table->entry[i].size;
+					printf("part%i ", (int)disk->partition_c - 1);
 					#ifdef DEBUG_IDE_PART
 						printf("part%u: type=0x%x, dist_sec=%u, size=%u\n", (unsigned)i,
 										partition_table->entry[i].type,
 										(unsigned)partition_table->entry[i].dist_sec,
 										(unsigned)partition_table->entry[i].size);
 					#endif
-					ext_no++;
 				}
 		}
 	}
@@ -374,7 +390,7 @@ static void partition_check (struct ata_disk *disk) {
 
 	int	i;
 	u16	*tmp;
-	u16	base = ata_controller[disk->controller].io_base;
+	u16	base = a_system->controller[disk->controller]->io_base;
 	struct partition_table_t *partition_table;
 
 
@@ -412,6 +428,12 @@ static void partition_check (struct ata_disk *disk) {
 
 	/* Verify 'magic word' to know if the partition table is valid */
 	if (partition_table->magic_word == 0xaa55) {
+		for (i = 0 ; i < TABLE_PARTITIONS ; i++) {
+			if (add_partition(disk) == NULL) {
+				free(tmp);
+				return;
+			}
+		}
 		for (i = 0 ; i < 4 ; i++) {
 			if (partition_table->entry[i].type != 0) {
 				#ifdef DEBUG_IDE_PART
@@ -424,11 +446,11 @@ static void partition_check (struct ata_disk *disk) {
 
 				switch (partition_table->entry[i].type) {
 					case 0x05:  printf("< ");
-									extended_part(disk, partition_table->entry[i].dist_sec, partition_table->entry[i].dist_sec);
+									extended_part(disk, partition_table->entry[i].dist_sec, partition_table->entry[i].dist_sec, 1);
 									printf("> ");
 									break;
 					case 0x0f:  printf("< ");
-									extended_part(disk, partition_table->entry[i].dist_sec, partition_table->entry[i].dist_sec);
+									extended_part(disk, partition_table->entry[i].dist_sec, partition_table->entry[i].dist_sec, 1);
 									printf("> ");
 									break;
 					default:
@@ -468,7 +490,7 @@ static void partition_check (struct ata_disk *disk) {
  */
 static void ide_init (int command, struct ata_disk *disk, struct drive_id_t *drive_id) {
 
-	ata_controller[disk->controller].install_interrupt_handler = 1;
+	a_system->controller[disk->controller]->install_interrupt_handler = 1;
 
 	if (command == ATA_IDENTIFY) {
 	/* If it is an ATA device, we suppose it's a hard drive and we give it
@@ -482,8 +504,6 @@ static void ide_init (int command, struct ata_disk *disk, struct drive_id_t *dri
 		print_info(disk, drive_id);
 
 		partition_check(disk);
-
-		ext_no = 4;
 
 	}
 	else {
@@ -522,25 +542,25 @@ static void detect_drive (struct ata_disk *disk) {
 	if (!drive_busy(disk)) {
 		/* Send 'ATA identify' command */
 
-		outportb(ata_controller[disk->controller].io_base + CMD_REG, ATA_IDENTIFY);
+		outportb(a_system->controller[disk->controller]->io_base + CMD_REG, ATA_IDENTIFY);
 		if (!drive_busy(disk)) {
 			if (data_ready(disk) && (!drive_error(disk))) {
 				/* Data is ready, no error. So, let's read some words */
 				tmp = (u16 *)drive_id;
 				for (i = 0 ; i < 256 ; i++) {
-					*tmp = inportw(ata_controller[disk->controller].io_base);
+					*tmp = inportw(a_system->controller[disk->controller]->io_base);
 					tmp ++;
 				}
 				ide_init(ATA_IDENTIFY, disk, drive_id);
 			}
 			else {
 				/* ATA_IDENTIFY didn't work. Try ATAPI_IDENTIFY */
-				outportb(ata_controller[disk->controller].io_base + CMD_REG, ATAPI_IDENTIFY);
+				outportb(a_system->controller[disk->controller]->io_base + CMD_REG, ATAPI_IDENTIFY);
 				if (!drive_busy(disk)) {
 					if (data_ready(disk) && (!drive_error(disk))) {
 						tmp = (u16 *)drive_id;
 						for (i = 0 ; i < 256 ; i++) {
-							*tmp = inportw(ata_controller[disk->controller].io_base);
+							*tmp = inportw(a_system->controller[disk->controller]->io_base);
 							tmp ++;
 						}
 						ide_init(ATAPI_IDENTIFY, disk, drive_id);
@@ -607,99 +627,39 @@ inportb(0x1f3));*/
 }
 
 
-void ide_detect (void) {
+/* Finds the drives. Returns false if there's no memory */
+bool ide_detect (void) {
 
-	int i;
-
-
-	/* We first initialize the 'ata_controller' array with default values*/
-
-	for (i = 0 ; i < MAX_IDE_CONTROLLERS ; i++)
-		memset(&ata_controller[i], 0, sizeof(struct ata_controller_t));
-
-	for (i = 0 ; i < MAX_IDE_CONTROLLERS ; i++) {
-		ata_controller[i].nb      = i;
-		ata_controller[i].io_base = 0;
-	}
+	size_t i;
 
 	/* Standard IDE controllers */
-	ata_controller[0].io_base					= 0x1f0;
-	ata_controller[0].io_base2					= 0x3f6;
-	ata_controller[0].irq						= 14;
-	ata_controller[0].handler					= &unexpected_interrupt;
-	ata_controller[1].io_base					= 0x170;
-	ata_controller[1].io_base2					= 0x376;
-	ata_controller[1].irq						= 15;
-	ata_controller[1].handler					= &unexpected_interrupt;
-
-
-	/* Primary controller master init */
-	ata_controller[0].drive[MASTER].type			= 0xff;
-	ata_controller[0].drive[MASTER].controller	= 00;
-	ata_controller[0].drive[MASTER].drive			= 0xa0;
-	ata_controller[0].drive[MASTER].capabilities	= 0;
-
-	/* Primary controller slave init */
-	ata_controller[0].drive[SLAVE].type				= 0xff;
-	ata_controller[0].drive[SLAVE].controller		= 00;
-	ata_controller[0].drive[SLAVE].drive			= 0xb0;
-	ata_controller[0].drive[SLAVE].capabilities	= 0;
-
-	/* Secondary controller master init */
-	ata_controller[1].drive[MASTER].type			= 0xff;
-	ata_controller[1].drive[MASTER].controller	= 01;
-	ata_controller[1].drive[MASTER].drive			= 0xa0;
-	ata_controller[1].drive[MASTER].capabilities	= 0;
-
-	/* Secondary controller slave init */
-	ata_controller[1].drive[SLAVE].type				= 0xff;
-	ata_controller[1].drive[SLAVE].controller		= 01;
-	ata_controller[1].drive[SLAVE].drive			= 0xb0;
-	ata_controller[1].drive[SLAVE].capabilities	= 0;
+	if (!add_controller(0x1f0, 0x3f6, 14) || !add_controller(0x170, 0x376, 15))
+		return false;
 
 	/* Disable interrupts for all controllers */
-	for (i = 0 ; i < MAX_IDE_CONTROLLERS ; i++) {
-		if (ata_controller[i].io_base2) {
-			select_drive(&ata_controller[i].drive[0]);
-			outportb(ata_controller[i].io_base2, 2);
-			select_drive(&ata_controller[i].drive[1]);
-			outportb(ata_controller[i].io_base2, 2);
+	for (i = 0 ; i < a_system->controller_c ; i++) {
+		if (a_system->controller[i]->io_base2) {
+			select_drive(&a_system->controller[i]->drive[0]);
+			outportb(a_system->controller[i]->io_base2, 2);
+			select_drive(&a_system->controller[i]->drive[1]);
+			outportb(a_system->controller[i]->io_base2, 2);
 		}
 	}
 
-/*	for (i = 0 ; i < MAX_IDE_CONTROLLERS ; i++) {
-	printf("Probing ata%i...", i);
-		if (probe_controller(&ata_controller[i]))
-			printf("OK\n");
-		else
-			printf("\n");
-	}*/
-
-	#ifdef DEBUG_IDE_DETECT
-		printf("ATA-DEBUG: Searching for drives on ata0-0\n");
-	#endif
-	detect_drive(&ata_controller[0].drive[MASTER]);
-	#ifdef DEBUG_IDE_DETECT
-		printf("ATA-DEBUG: Searching for drives on ata0-1\n");
-	#endif
-	detect_drive(&ata_controller[0].drive[SLAVE]);
-
-	#ifdef DEBUG_IDE_DETECT
-		printf("ATA-DEBUG: Searching for drives on ata1-0\n");
-	#endif
-	detect_drive(&ata_controller[1].drive[MASTER]);
-	#ifdef DEBUG_IDE_DETECT
-		printf("ATA-DEBUG: Searching for drives on ata1-1\n");
-	#endif
-	detect_drive(&ata_controller[1].drive[SLAVE]);
+	for (i = 0 ; i < a_system->controller_c ; i++) {
+		detect_drive(&a_system->controller[i]->drive[MASTER]);
+		detect_drive(&a_system->controller[i]->drive[SLAVE]);
+	}
 
 	/* Enable interrupts for all controllers */
-	for (i = 0 ; i < MAX_IDE_CONTROLLERS ; i++) {
-		if (ata_controller[i].io_base2) {
-			select_drive(&ata_controller[i].drive[0]);
-			outportb(ata_controller[i].io_base2, 0);
-			select_drive(&ata_controller[i].drive[1]);
-			outportb(ata_controller[i].io_base2, 0);
+	for (i = 0 ; i < a_system->controller_c ; i++) {
+		if (a_system->controller[i]->io_base2) {
+			select_drive(&a_system->controller[i]->drive[0]);
+			outportb(a_system->controller[i]->io_base2, 0);
+			select_drive(&a_system->controller[i]->drive[1]);
+			outportb(a_system->controller[i]->io_base2, 0);
 		}
 	}
+
+	return true;
 }

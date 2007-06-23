@@ -21,7 +21,7 @@ void CMD_READ_handler (int controller_nb) {
 	struct ata_disk	*disk;
 	struct ata_controller_t	*controller;
 
-	controller = &ata_controller[controller_nb];
+	controller = a_system->controller[controller_nb];
 	req = controller->current_req;
 	if (req == NULL) {	/* (an interrupt with nothing outstanding) */
 		unexpected_interrupt(controller_nb);
@@ -66,7 +66,7 @@ void CMD_READ_handler (int controller_nb) {
 void unexpected_interrupt (int controller_nb) {
 	struct ata_controller_t *controller;
 
-	controller = &ata_controller[controller_nb];
+	controller = a_system->controller[controller_nb];
 
 	printf("\nUnexpected IRQ %i from controller ata%i STATUS_REQ=0x%x ERR_REG=0x%x\n",
 				(int)controller->irq, (int)controller->nb,

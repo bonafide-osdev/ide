@@ -19,7 +19,7 @@
  */
 void add_request (struct ide_req_t *req) {
 
-	struct ata_controller_t	*controller = &ata_controller[req->disk->controller];
+	struct ata_controller_t	*controller = a_system->controller[req->disk->controller];
 	struct ide_req_t			*ide_req;
 
 
@@ -58,7 +58,7 @@ void add_request (struct ide_req_t *req) {
  */
 void del_current_request (int controller_nb) {
 
-	struct ata_controller_t	*controller = &ata_controller[controller_nb];
+	struct ata_controller_t	*controller = a_system->controller[controller_nb];
 	struct ide_req_t			*req;
 
 
