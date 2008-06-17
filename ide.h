@@ -15,6 +15,7 @@
 #include "stdlib.h"
 #include "string.h"
 #include "devmgr/devmgr.h"
+#include "vfs/disk.h"
 
 /* (qemu needs the longer wait: with 1000 polls the sector reads fail) */
 /* #define USE_BOCHS			1 */
@@ -363,3 +364,8 @@ u32 read_native_max_address (void);
 /* Functions declared in system.c */
 bool init_system (void);
 bool add_controller (u16 io_base, u16 io_base2, u8 irq);
+
+/* Functions declared in disks.c */
+size_t disks_count (void);
+void disks_register (cap_id vfs);
+void disks_read (cap_id from, const vfs_disk_read *vdr);
