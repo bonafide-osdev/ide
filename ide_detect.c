@@ -448,7 +448,10 @@ static void partition_check (struct ata_disk *disk) {
 		}
 	}
 	else {
-		dprintf("cannot read sector partition table");
+		/* (tmp hasn't moved: free it as it is) */
+		dprintf("cannot read sector partition table\n");
+		free(tmp);
+		return;
 	}
 
 	tmp -= 256;
