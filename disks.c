@@ -14,48 +14,38 @@
 #define SECTOR 512
 #define READ_TRIES 100
 
-// (NULL: there isn't one)
+// (NULL: there isn't one, or a disc in it)
 static struct ata_disk *find(u32 id){
 	size_t controller = id >> 8, drive = id & 0xFF;
 	if(controller >= a_system->controller_c || drive > SLAVE){
 		return NULL;
 	}
 	struct ata_disk *disk = &a_system->controller[controller]->drive[drive];
-	return (disk->type == HARD_DISK && disk->capacity > 0) ? disk : NULL;
+	return ((disk->type == HARD_DISK || disk->type == CD_DRIVE) && disk->capacity > 0) ? disk : NULL;
 }
 
-// Tell VFS about them all (or just count them, if it's NULL)
-static size_t each_disk(const cap_id *vfs){
-	size_t count = 0;
-	for(size_t c = 0; c < a_system->controller_c; c++){
-		for(size_t d = MASTER; d <= SLAVE; d++){
-			const struct ata_disk *disk = find(DISK_ID(c, d));
-			if(disk == NULL){
-				continue;
-			}
-			count++;
-			const vfs_disk_register vdr = {
-				.header = { VFS_DISK_REGISTER, sizeof(vdr) - sizeof(vfs_packet) },
-				.localid = DISK_ID(c, d),
-				.block_size = SECTOR,
-				.blocks = disk->capacity,
-				.readable = true,
-				.writable = true,
-			};
-			if(vfs != NULL && !ipc_reply(*vfs, (void *)&vdr, sizeof(vdr), NULL, 0)){
-				printf("IDE: couldn't talk to VFS\n");
-			}
-		}
+static u32 sector_size(const struct ata_disk *disk){
+	return (disk->type == CD_DRIVE) ? CD_SECTOR : SECTOR;
+}
+
+static cap_id vfs = { 0 }; // (once it has us)
+
+static void tell_vfs(const void *what, size_t size){
+	if(vfs.id != 0 && !ipc_reply(vfs, (void *)what, size, NULL, 0)){
+		printf("IDE: couldn't talk to VFS\n");
 	}
-	return count;
 }
 
-size_t disks_count(void){
-	return each_disk(NULL);
-}
-
-void disks_register(cap_id vfs){
-	each_disk(&vfs);
+static void register_disk(const struct ata_disk *disk, u32 id){
+	const vfs_disk_register vdr = {
+		.header = { VFS_DISK_REGISTER, sizeof(vdr) - sizeof(vfs_packet) },
+		.localid = id,
+		.block_size = sector_size(disk),
+		.blocks = disk->capacity,
+		.readable = true,
+		.writable = (disk->type == HARD_DISK),
+	};
+	tell_vfs(&vdr, sizeof(vdr));
 }
 
 // (Not with interrupts, as NPM's kernel doesn't have them for us)
@@ -219,9 +209,73 @@ bool disks_init(void){
 	return pthread_mutex_init(&lock, NULL) == 0;
 }
 
+void disks_changed(struct ata_disk *disk){
+	const u32 id = DISK_ID(disk->controller, disk == &a_system->controller[disk->controller]->drive[SLAVE] ? SLAVE : MASTER);
+	if(disk->capacity > 0){
+		printf("IDE: there's a disc in drive 0x%x (%u KiB)\n", (unsigned)id, (unsigned)disk->capacity * (CD_SECTOR / 1024));
+		register_disk(disk, id);
+		return;
+	}
+	printf("IDE: the disc in drive 0x%x is gone\n", (unsigned)id);
+	const vfs_disk_gone vdg = { .header = { VFS_DISK_GONE, sizeof(vdg) - sizeof(vfs_packet) }, .localid = id };
+	tell_vfs(&vdg, sizeof(vdg));
+}
+
+static size_t count_type(u8 type){
+	size_t count = 0;
+	for(size_t c = 0; c < a_system->controller_c; c++){
+		for(size_t d = MASTER; d <= SLAVE; d++){
+			count += (a_system->controller[c]->drive[d].type == type);
+		}
+	}
+	return count;
+}
+
+size_t disks_count(void){
+	return count_type(HARD_DISK) + count_type(CD_DRIVE);
+}
+
+static void check_discs(void){
+	pthread_mutex_lock(&lock);
+	for(size_t c = 0; c < a_system->controller_c; c++){
+		for(size_t d = MASTER; d <= SLAVE; d++){
+			struct ata_disk *disk = &a_system->controller[c]->drive[d];
+			if(disk->type == CD_DRIVE){
+				cd_check(disk);
+			}
+		}
+	}
+	pthread_mutex_unlock(&lock);
+}
+
+static void disc_checker(void *param){
+	(void)param;
+	do{
+		check_discs();
+	}while(thread_sleep(2000));
+}
+
+void disks_register(cap_id engine){
+	if(vfs.id != 0){
+		return;
+	}
+	vfs = engine;
+	for(size_t c = 0; c < a_system->controller_c; c++){
+		for(size_t d = MASTER; d <= SLAVE; d++){
+			const struct ata_disk *disk = find(DISK_ID(c, d));
+			if(disk != NULL && disk->type == HARD_DISK){
+				register_disk(disk, DISK_ID(c, d));
+			}
+		}
+	}
+	if(count_type(CD_DRIVE) > 0 && create_thread(disc_checker, NULL, THREAD_STACK).id == 0){
+		check_discs(); // (only what's there now)
+	}
+}
+
 // Does it have all of these ?
 static bool has_sectors(const struct ata_disk *disk, u64 sector, u32 count){
-	return disk != NULL && count <= VFS_DISK_READ_MAX / SECTOR && sector < disk->capacity && count <= disk->capacity - sector;
+	return disk != NULL && count <= VFS_DISK_READ_MAX / sector_size(disk) && sector < disk->capacity && count <= disk->capacity - sector;
 }
 
 // (An FS driver only has a cap for us if VFS gave it one)
@@ -230,19 +284,22 @@ void disks_read(cap_id from, const vfs_disk_read *vdr){
 		vfs_disk_read_reply reply;
 		char data[sizeof(vfs_disk_read_reply) + VFS_DISK_READ_MAX];
 	} r;
-	struct ata_disk *disk = find(vdr->localid);
 	u32 count = vdr->count;
+	pthread_mutex_lock(&lock);
+	struct ata_disk *disk = find(vdr->localid);
+	const u32 each = (disk != NULL) ? sector_size(disk) : 0;
 	if(!has_sectors(disk, vdr->block, count)){
 		count = 0;
+	}else if(disk->type == CD_DRIVE){
+		count = cd_read(disk, vdr->block, count, r.reply.data) ? count : 0;
 	}
-	pthread_mutex_lock(&lock);
-	for(u32 i = 0; i < count; i++){
+	for(u32 i = 0; i < count && disk->type == HARD_DISK; i++){
 		if(!read_sector(disk, vdr->block + i, &r.reply.data[i * SECTOR])){
 			count = 0;
 		}
 	}
 	pthread_mutex_unlock(&lock);
-	size_t size = sizeof(r.reply) + count * SECTOR;
+	size_t size = sizeof(r.reply) + count * each;
 	r.reply.header = (vfs_packet){ VFS_DISK_READ, size - sizeof(vfs_packet) };
 	r.reply.localid = vdr->localid;
 	r.reply.uid = vdr->uid;
@@ -268,7 +325,7 @@ static void answer(cap_id from, u32 type, u32 localid, u32 uid, u32 count){
 void disks_write(cap_id from, const vfs_disk_write *vdw){
 	static bool tried = false; // (to have a thread for flushing)
 	struct ata_disk *disk = find(vdw->localid);
-	bool ok = vdw->count > 0 && has_sectors(disk, vdw->block, vdw->count);
+	bool ok = vdw->count > 0 && disk != NULL && disk->type == HARD_DISK && has_sectors(disk, vdw->block, vdw->count);
 	if(ok){
 		pthread_mutex_lock(&lock);
 		if(!tried){

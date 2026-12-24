@@ -66,7 +66,7 @@ struct ata_disk {
 
 	u16 capabilities;
 
-	unsigned long long capacity;	/* Total number of sectors */
+	unsigned long long capacity;	/* Total number of sectors (0: there's no disc in it) */
 
 	bool changed;			/* has anything been written since it was last flushed ? */
 	bool sync_failed;		/* (and nobody's been told) */
@@ -337,7 +337,14 @@ u32 read_native_max_address (void);
 bool init_system (void);
 bool add_controller (u16 io_base, u16 io_base2, u8 irq);
 
+/* Functions declared in cd.c. (disks.c has the lock when it uses these) */
+#define CD_DRIVE	0x05
+#define CD_SECTOR	2048
+void cd_check (struct ata_disk *disk);	/* is there a disc in it now ? */
+bool cd_read (struct ata_disk *disk, u32 sector, u32 count, void *to);
+
 /* Functions declared in disks.c */
+void disks_changed (struct ata_disk *disk);	/* a disc was taken out (it has no capacity), or put in */
 size_t disks_count (void);
 void disks_register (cap_id vfs);
 bool disks_init (void);

@@ -1,5 +1,5 @@
 MODULE_NAME = ide
-C_CODE = main.c ide_detect.c ide_helpers.c ide_hd.c interrupt.c requests.c system.c disks.c
+C_CODE = main.c ide_detect.c ide_helpers.c ide_hd.c interrupt.c requests.c system.c disks.c cd.c
 ASM_CODE = 
 CLEAN = 
 ALL_TARGETS =
