@@ -40,6 +40,7 @@
 #define LBA_28			2
 #define LBA_48			4
 #define MULT_SECT		8
+#define HAS_FLUSH		16
 
 /* 'cmd' parameter for ide_send_command */
 #define CMD_READ	0
@@ -66,6 +67,9 @@ struct ata_disk {
 	u16 capabilities;
 
 	unsigned long long capacity;	/* Total number of sectors */
+
+	bool changed;			/* has anything been written since it was last flushed ? */
+	bool sync_failed;		/* (and nobody's been told) */
 };
 
 struct ide_req_t {
@@ -270,6 +274,7 @@ struct chs_t {
 /* IDE drives commands */
 #define	WIN_READ			0x20
 #define	WIN_WRITE		0x30
+#define	WIN_FLUSH		0xE7	/* make sure that what's been written stays there */
 #define	ATA_IDENTIFY	0xEC
 #define	ATAPI_IDENTIFY	0xA1
 
@@ -335,4 +340,7 @@ bool add_controller (u16 io_base, u16 io_base2, u8 irq);
 /* Functions declared in disks.c */
 size_t disks_count (void);
 void disks_register (cap_id vfs);
+bool disks_init (void);
 void disks_read (cap_id from, const vfs_disk_read *vdr);
+void disks_write (cap_id from, const vfs_disk_write *vdw);
+void disks_sync (cap_id from, const vfs_disk_sync *vds);

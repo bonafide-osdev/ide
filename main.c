@@ -21,7 +21,7 @@ int main(void) {
 	printf("IDE: started\n");
 
 	/* Detects ATA/ATAPI drives and initializes a_system's controllers */
-	if (!init_system() || !ide_detect()) {
+	if (!disks_init() || !init_system() || !ide_detect()) {
 		printf("IDE: ide_detect FAILED\n");
 		return 1;
 	}
@@ -44,7 +44,9 @@ int main(void) {
 			devmgr_driver_engine_connect engine;
 			vfs_disk_read read;
 			vfs_disk_fs_driver fs;
-			char data[4096];
+			vfs_disk_write write;
+			vfs_disk_sync sync;
+			char data[sizeof(vfs_disk_write) + VFS_DISK_READ_MAX];
 		} p;
 		cap_id from = { CAP_ALL };
 		size_t size = ipc_recv(&from, &p, sizeof(p), NULL, 0, true);
@@ -56,6 +58,13 @@ int main(void) {
 		}
 		else if (size == sizeof(p.read) && p.header.type == VFS_DISK_READ) {
 			disks_read(from, &p.read);
+		}
+		else if (size >= sizeof(p.write) && p.header.type == VFS_DISK_WRITE && p.write.count <= VFS_DISK_READ_MAX / 512
+				&& size - sizeof(p.write) == (size_t)p.write.count * 512) {
+			disks_write(from, &p.write);
+		}
+		else if (size == sizeof(p.sync) && p.header.type == VFS_DISK_SYNC) {
+			disks_sync(from, &p.sync);
 		}
 		else if (size == sizeof(p.fs) && p.header.type == VFS_DISK_FS_DRIVER) {
 			printf("IDE: an FS driver has disk 0x%x\n", (unsigned)p.fs.localid);

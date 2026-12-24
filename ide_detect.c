@@ -233,6 +233,10 @@ static void ide_hd_init_size (struct ata_disk *disk, struct drive_id_t *drive_id
 
 	hpa = hpa_support(drive_id);
 
+	/* (the top bits say if the others are right) */
+	if ((drive_id->command_set_2 & 0xD000) == 0x5000)
+		disk->capabilities |= HAS_FLUSH;
+
 	if (lba48_support(drive_id)) {
 		disk->capabilities |= LBA_48;
 		disk->capacity = drive_id->lba_capacity_2;
