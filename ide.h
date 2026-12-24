@@ -21,7 +21,6 @@
 /* #define USE_BOCHS			1 */
 
 /* #define DISK_ATA_DEBUG */
-/* #define DEBUG_IDE_PART */
 /* #define DEBUG_IDE_READ */
 /* #define DEBUG_IDE_REQUEST */
 /* #define DEBUG_IDE_SEND_COMMAND */
@@ -36,8 +35,6 @@
 #define MASTER	0
 #define SLAVE	1
 
-#define TABLE_PARTITIONS	4	/* How many a partition table has */
-
 /* Disk capabilities */
 #define DWORD_IO		1
 #define LBA_28			2
@@ -49,13 +46,6 @@
 #define CMD_WRITE	1
 
 typedef void interrupt_handler_t(int nb);
-
-struct partition_t {
-	u8 type;
-	u8 reserved[3];
-	u32 begin;		/* Partition first logical sector */
-	u32 size;		/* Partition size (number of sectors) */
-};
 
 /* Store drive information */
 struct ata_disk {
@@ -76,11 +66,6 @@ struct ata_disk {
 	u16 capabilities;
 
 	unsigned long long capacity;	/* Total number of sectors */
-
-	/* The first 4 are the partition table's (type 0: there isn't one), and
-	 * the rest are in the extended partition */
-	struct partition_t *partition;
-	size_t partition_c;
 };
 
 struct ide_req_t {
@@ -275,24 +260,6 @@ struct drive_id_t {
 	u16 security;			/* bits 0:support 1:enable 2:locked 3:frozen */
 	u16 reserved[127];
 };
-
-struct partition_table_entry {	/* 16 bytes */
-	u8  boot;				/* Indicates if partition is bootable */
-	u8  begin_head;		/* Partition first head */
-	u16 begin_sec_cyl;	/* Partition first sector and cylinder */
-	u8  type;				/* Partition type */
-	u8  end_head;			/* Partition last head */
-	u16 end_sec_cyl;		/* Partition last sector and cylinder */
-	u32 dist_sec;			/* 1st sector distance */
-	u32 size;				/* Partition size (number of sectors) */
-};
-
-/* #pragma push(pack) seems not to work on FreeBSD... */
-struct partition_table_t {
-	u8 nop[446];
-	struct partition_table_entry entry[4];
-	u16 magic_word;
-} __attribute__((packed));
 
 struct chs_t {
 	u16 cylinder;
