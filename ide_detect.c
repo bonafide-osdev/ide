@@ -305,65 +305,56 @@ static void ide_init (int command, struct ata_disk *disk, struct drive_id_t *dri
 
 
 /*
+ * get_id
+ *
+ * Send a drive one of the 'identify' commands, and register what it says. Returns false if that didn't work
+ */
+static bool get_id (int command, struct ata_disk *disk, struct drive_id_t *drive_id) {
+
+	const u16 base = a_system->controller[disk->controller]->io_base;
+	u16 *tmp = (u16 *)drive_id;
+	int i;
+
+	outportb(base + CMD_REG, command);
+	if (drive_busy(disk) || drive_error(disk) || !data_ready(disk))
+		return false;
+	for (i = 0 ; i < 256 ; i++)
+		tmp[i] = inportw(base + DATA_REG);
+	ide_init(command, disk, drive_id);
+	return true;
+
+}
+
+
+/*
  * detect_drive
  *
  */
 static void detect_drive (struct ata_disk *disk) {
 
-	int i;
-	u16 *tmp;
+	const u16 base = a_system->controller[disk->controller]->io_base;
 	struct drive_id_t *drive_id;
+	u8 status;
+	bool atapi;
+	int i;
 
+
+	select_drive(disk);
+	for (i = 0 ; i < 4 ; i++)
+		status = inportb(base + STATUS_REG); /* (it takes 400ns to be the other drive's) */
+	/* After a reset, this says what sort it is. An ATAPI drive has a status of 0 until it's sent a command
+	 * for those, but so has one that isn't there */
+	atapi = inportb(base + CYL_LSB_REG) == 0x14 && inportb(base + CYL_MSB_REG) == 0xEB;
+	if (status == 0xFF || (status == 0 && !atapi))
+		return;
 
 	drive_id = malloc(sizeof(struct drive_id_t));
 	if (drive_id == NULL) {
 		printf("DISK-ATA: not enough memory !!!\n");
 		return;
 	}
-
-	select_drive(disk);
-
-	if (!drive_busy(disk)) {
-		/* Send 'ATA identify' command */
-
-		outportb(a_system->controller[disk->controller]->io_base + CMD_REG, ATA_IDENTIFY);
-		if (!drive_busy(disk)) {
-			if (data_ready(disk) && (!drive_error(disk))) {
-				/* Data is ready, no error. So, let's read some words */
-				tmp = (u16 *)drive_id;
-				for (i = 0 ; i < 256 ; i++) {
-					*tmp = inportw(a_system->controller[disk->controller]->io_base);
-					tmp ++;
-				}
-				ide_init(ATA_IDENTIFY, disk, drive_id);
-			}
-			else {
-				/* ATA_IDENTIFY didn't work. Try ATAPI_IDENTIFY */
-				outportb(a_system->controller[disk->controller]->io_base + CMD_REG, ATAPI_IDENTIFY);
-				if (!drive_busy(disk)) {
-					if (data_ready(disk) && (!drive_error(disk))) {
-						tmp = (u16 *)drive_id;
-						for (i = 0 ; i < 256 ; i++) {
-							*tmp = inportw(a_system->controller[disk->controller]->io_base);
-							tmp ++;
-						}
-						ide_init(ATAPI_IDENTIFY, disk, drive_id);
-					}
-				}
-				else {
-					#ifdef DEBUG_IDE_DETECT
-						printf("ATA-DEBUG: drive is still busy !!!\n");
-					#endif
-				}
-			}
-		}
-		else {
-			#ifdef DISK_ATA_DEBUG
-				printf("ATA-DEBUG: drive is still busy !!!\n");
-			#endif
-		}
-	}
-
+	if (!drive_busy(disk) && (atapi || !get_id(ATA_IDENTIFY, disk, drive_id)))
+		get_id(ATAPI_IDENTIFY, disk, drive_id);
 	free(drive_id);
 
 }
@@ -411,6 +402,42 @@ inportb(0x1f3));*/
 }
 
 
+#define CONTROL_NO_INTERRUPT 0x02 /* (these are for io_base2) */
+#define CONTROL_RESET 0x04
+#define RESET_TIME 1000 /* how long they have to start again, in 100ths of a second (they could have to spin up) */
+
+/*
+ * reset_drives
+ *
+ * The last driver could have ended in the middle of a command (devmgr starts another one then), so
+ * they could still be waiting for the rest of what it was writing. This makes them forget that. What's in
+ * their caches is safe
+ */
+static void reset_drives (const struct ata_controller_t *controller) {
+
+	const u16 status = controller->io_base + STATUS_REG;
+	u64 start, now;
+
+	if (inportb(status) == 0xFF)
+		return; /* (there's nothing there) */
+
+	outportb(controller->io_base2, CONTROL_RESET | CONTROL_NO_INTERRUPT);
+	thread_sleep(1); /* (it needs 5us) */
+	outportb(controller->io_base2, CONTROL_NO_INTERRUPT);
+	thread_sleep(3); /* (and 2ms before they say that they're busy) */
+
+	get_time(&start);
+	do {
+		if (!(inportb(status) & BUSY_STAT))
+			return;
+		thread_sleep(1);
+		get_time(&now);
+	} while (now - start < RESET_TIME);
+	printf("IDE: ata%i's drives are still busy after a reset\n", (int)controller->nb);
+
+}
+
+
 /* Finds the drives. Returns false if there's no memory */
 bool ide_detect (void) {
 
@@ -429,6 +456,9 @@ bool ide_detect (void) {
 			outportb(a_system->controller[i]->io_base2, 2);
 		}
 	}
+
+	for (i = 0 ; i < a_system->controller_c ; i++)
+		reset_drives(a_system->controller[i]);
 
 	for (i = 0 ; i < a_system->controller_c ; i++) {
 		detect_drive(&a_system->controller[i]->drive[MASTER]);
