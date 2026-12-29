@@ -1,7 +1,7 @@
 //              ---- cd.c ----
 // this source code (making up part of the ide driver)
-// is copyright 2008 ScottNZ LTD, ALL RIGHTS RESERVED
-// this code is covered by the BGL (BFOS Global License)
+// is copyright 2026 Scott Parlane
+// SPDX-License-Identifier: GPL-3.0-only
 
 // CD and DVD drives. They're sent SCSI's commands, in packets. Discs come and go, so the drives are
 // asked about that every couple of seconds
