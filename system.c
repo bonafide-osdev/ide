@@ -1,6 +1,6 @@
 //              ---- system.c ----
 // this source code (making up part of the ide driver)
-// is copyright 2007 ScottNZ LTD, ALL RIGHTS RESERVED
+// is copyright 2007 Scott Parlane, ALL RIGHTS RESERVED
 // this code is covered by the BGL (BFOS Global License)
 
 #include "ide.h"
